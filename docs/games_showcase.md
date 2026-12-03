@@ -347,3 +347,58 @@
 ![60_celestial_odyssey](../images/60_celestial_odyssey.png)
 - **おすすめポイント**: 60本記念・地上界と森・闇・炎の3つの神殿を巡り、剣・弓・爆弾を駆使して魔王を討つ見下ろし型アクションRPG。
 - **工夫点（新API＆ハッシュ設計）**: 爆弾による `:pixel` ヒビ壁破壊、暗闇神殿＆魔王城の `:gpu` ライトマップ、`draw_surface(@minimap, ..., scale: 3.0)` ライブミニマップ、エリア/ボス別4曲 `@MUSIC`、日本語 `outline` UI、`save_set` 冒険セーブ＆剣強化、`$cfg`/`$zones`/`$enemies` ハッシュ管理。
+
+
+---
+
+## Phase5 (61-70) 2026-12-04
+
+### 61. SHINOBI SCROLL (`games/61_shinobi_scroll.rb`)
+![61_shinobi_scroll](../images/61_shinobi_scroll.png)
+- **おすすめポイント**: 壁蹴り・鉤縄・手裏剣を駆使し、障子を斬り破りながら月夜の城郭全4幕を駆け抜けるハイスピード忍者アクション。
+- **工夫点（タイルマップ＆サウンド個性化）**: `map(:bg_castle)` 背景装飾レイヤー＋`@MAP :act1..:act4`（壊れる障子 `mdel`・竹槍・鉤縄リング `mfind(:hook)`）＋`@OBJECTS` 侍/弓兵/巻物、月光 `:gpu` ライトマップ、都節・ヨナ抜き4ch BGM（`T156` `pulse12`＋小太鼓 `noise`）、`save_set` 最速＆巻物記録。
+
+### 62. MAGMA CART RUSH (`games/62_magma_cart_rush.rb`)
+![62_magma_cart_rush](../images/62_magma_cart_rush.png)
+- **おすすめポイント**: 崩落橋と溶岩の上を疾走しながら、前方のレール分岐スイッチを切り替えて鉱石を集め抜く炭鉱トロッコ高速アクション（全5坑道）。
+- **工夫点（タイルマップ＆サウンド個性化）**: `@MAP :mine1..:mine5` 上中下レール・崩落橋 `mdel`・分岐スイッチタイル `mset`＋`@OBJECTS` コウモリ、前照灯＆溶岩 `:gpu` ライトマップ、カントリーシャッフル4ch BGM（`T164` `saw`+`pulse`）、`save_set` 鉱石＆Sランク保存。
+
+### 63. SLIDING KNIGHT DX (`games/63_sliding_knight_dx.rb`)
+![63_sliding_knight_dx](../images/63_sliding_knight_dx.png)
+- **おすすめポイント**: 13作目の正統DX進化版。1度滑ると穴に変わる薄氷・方向転換矢印床・ワープ陣・鍵扉が絡み合う全12面の氷城詰めタクティクスパズル（1手戻しUndo付き）。
+- **工夫点（タイルマップ＆サウンド個性化）**: `@MAP :stage01..:stage12`（薄氷 `mset`・ワープ陣 `mfind`・鍵扉 `mdel`）＋`@OBJECTS` スライム/スカル/宝箱、3/4拍子クリスタルワルツ4ch BGM（`T132` `organ`+`sine`）、`save_set` 最少手数★評価。
+
+### 64. BOMBER CATACOMBS (`games/64_bomber_catacombs.rb`)
+![64_bomber_catacombs](../images/64_bomber_catacombs.png)
+- **おすすめポイント**: 誘爆チェインとボムキック、遺物強化を駆使して地下迷宮を潜る1Pローグライト＆2Pローカル対戦対応ボンバーアクション。
+- **工夫点（タイルマップ＆サウンド個性化）**: `@MAP :floor1..:floor4`＋`:arena_2p`（ソフトブロック爆破 `mdel`＆火力/爆弾/速度アイテム出現 `mset`）、十字爆風 `blend(:add)`＆`:gpu` 焦げ跡デカール、`btn(..., 1)` 2P対戦、ファンキーブルーノート4ch BGM（`T136` `phaser`+`saw`）、`save_set` 到達階＆戦績保存。
+
+### 65. PHARAOH TORCH QUEST (`games/65_pharaoh_torch_quest.rb`)
+![65_pharaoh_torch_quest](../images/65_pharaoh_torch_quest.png)
+- **おすすめポイント**: 聖火弾で燭台をすべて灯して封印扉を開き、押しブロックやひび壁爆破を解いて秘宝を集める見下ろし探索パズルRPG（全8室）。
+- **工夫点（タイルマップ＆サウンド個性化）**: `@MAP :room01..:room08`＋`mfind(:brazier)` 全燭台点火開門・押しブロック `mset`・ひび壁爆破 `mdel`、聖火 `:gpu` `blend(:erase)` ライトマップ、フリジアン音階4ch BGM（`T112` `pulse12`＋ダラブッカ `noise`）、`save_set` 秘宝コンプ保存。
+
+### 66. POCKET TACTICS CROWN (`games/66_pocket_tactics_crown.rb`)
+![66_pocket_tactics_crown](../images/66_pocket_tactics_crown.png)
+- **おすすめポイント**: 森・砦・山の地形効果と、敵を水や溶岩へ弾き落として一撃で沈めるノックバック水没連携が爽快なターン制ミニSRPG（全8章）。
+- **工夫点（タイルマップ＆サウンド個性化）**: `@MAP :chap1..:chap8` 地形効果 `mget`＋`@OBJECTS` 部隊配置、日本語 `outline` 戦術UI、バロックマーチ4ch BGM（`T120` `organ`+`saw`）、`save_set` 制覇＆無犠牲勲章保存。
+
+### 67. TANK RICOCHET DX (`games/67_tank_ricochet_dx.rb`)
+![67_tank_ricochet_dx](../images/67_tank_ricochet_dx.png)
+- **おすすめポイント**: 07作目の正統DX進化版。破壊可能なレンガ壁・弾だけ通る水濠・地雷が配置された全12ミッションを、2回跳弾＆予測線レーザーで攻略（1P/2P協力/2P対戦）。
+- **工夫点（タイルマップ＆サウンド個性化）**: `@MAP :mission01..:mission12`＋`:versus_arena`（レンガ壁破壊 `mdel`・鋼鉄壁・水濠）＋`@OBJECTS`（砲台/重戦車/ステルス/スナイパー）、`:gpu` 履帯轍＆爆痕デカール、ミリタリーマーチ4ch BGM（`T140` `pulse`+`saw`）＆跳弾音階SFX、`save_set` 進捗保存。
+
+### 68. CORAL ISLAND FARM (`games/68_coral_island_farm.rb`)
+![68_coral_island_farm](../images/68_coral_island_farm.png)
+- **おすすめポイント**: 南国の島を開墾・水やり・スプリンクラー自動化し、昼夕夜の時間の流れの中で灯台の再建を目指すスローライフ開拓シム。
+- **工夫点（タイルマップ＆サウンド個性化）**: `@MAP :island` の耕作・水やり・段階成長・スプリンクラー自動化(`mfind`/`mset`)、夜間ランタン＆灯台 `:gpu` ライトマップ、琉球音階昼夜2曲4ch BGM（`T92`/`T80` `sine`+`tri`）、`save_set` 島マップ＆資産永続保存。
+
+### 69. NEON HEIST GRID (`games/69_neon_heist_grid.rb`)
+![69_neon_heist_grid](../images/69_neon_heist_grid.png)
+- **おすすめポイント**: ダクトに身を潜め、警備員と監視カメラの視界コーンをすり抜けて端末をハックしレーザー網を解除するサイバーステルス（全8フロア）。
+- **工夫点（タイルマップ＆サウンド個性化）**: `@MAP :floor1..:floor8`（ダクト・端末 `mset` 解錠・レーザー `mdel`）＋`@OBJECTS` 警備員/カメラ/機密、`polygonfill` 壁遮蔽視界コーン＋`:gpu` 暗闇ライトマップ、クールジャズ4ch BGM(`T124`)⇔発覚時警報BGM(`T172`)動的切替、`save_set` ゴースト評価保存。
+
+### 70. CHRONO TOWER 70 (`games/70_chrono_tower_70.rb`)
+![70_chrono_tower_70](../images/70_chrono_tower_70.png)
+- **おすすめポイント**: 70本記念・「過去」と「未来」の双子タイルマップを瞬時に切り替え、過去の行動で未来の地形を変えながら時計塔を登る時空ARPG。
+- **工夫点（タイルマップ＆サウンド個性化）**: 対になる `@MAP :past_1..4` ⇔ `:future_1..4` を `map_use` で瞬時切替（過去の苗木/水門操作が未来のツタ橋・水路排水へ波及）＋`map(:bg_gears)` 歯車背景層、守護者ボス戦、ゴシック4ch BGM(`organ` ⇔ `phaser` アレンジ切替)、`save_set` 冒険＆時空石コンプ保存。
