@@ -792,11 +792,12 @@ C: #30B8FF
 ................
 
 @MUSIC :duel_bgm
-ch0 wave=pulse vol=4 T132 L8 O4 e g b > d c < b g e  c e g b a g e c  d f# a > c < b a f# d  e g b > e < b g e4
-ch1 wave=tri vol=5 T132 L4 O2 e b c g  d a e b
-ch2 wave=noise vol=2 T132 L8 O6 c r c r c r c c  c r c r c r c c
+ch0 wave=pulse12 vol=4 T138 L8 O4 r8 e8 g4. a8 b8 r8  > d8 c#8 < b4 g8 e8 r4  r8 e8 g4. b8 > d8 c8  < b2 r8 a8 g8 f#8  e4. > e8 d8 < b8 g4  a4. g8 e8 g8 a4  > c4. < b8 a8 g8 f#4  e8 r8 g8 b8 > e2
+ch1 wave=saw vol=3 T138 L8 O2 e8 r8 > e8 < e8 r8 g8 b8 g8  a8 r8 > a8 < a8 r8 g8 e8 g8  c8 r8 > c8 < c8 r8 b8 g8 e8  b8 r8 > b8 < b8 r8 a8 g8 f#8  e4 > e8 < e8 r8 g8 > d8 < b8  a4 > a8 < a8 r8 g8 e8 g8  c4 > c8 < c8 d4 > d8 < d8  b8 r8 b8 r8 b16 > c16 d16 d#16 e4
+ch2 wave=noise vol=2 T138 L16 O6 r8 O7 c r O5 c r O7 c r r8 O7 c r O5 c r O7 c r  r8 O7 c r O5 c r O7 c r r8 O4 c r O5 c r O7 c r  r8 O7 c r O5 c r O7 c r r8 O7 c r O5 c r O7 c r  r8 O7 c r O5 c r r8 O5 c r c r O6 c r O4 c r  O7 c r c r O5 c r O7 c r O7 c r c r O5 c r O7 c r  O7 c r c r O5 c r O7 c r r8 O4 c r O5 c r O7 c r  O7 c r c r O5 c r O7 c r O7 c r c r O5 c r O7 c r  O5 c r O7 c r O5 c r r8 O5 c r O6 c r O5 c r O4 c r
+ch3 wave=pulse vol=2 T138 L8 O4 r2 r4 g16 b16 > e8 <  r2 r4 a16 > c#16 e8 <  r2 r4 g16 > c16 e8 <  d#4. e8 f#4 r4  g4. > g8 f#8 d8 < b4  c#4. < b8 g8 b8 > c#4  > e4. d8 c8 < b8 a4  g8 r8 b8 > d#8 g2 <
 
 @MUSIC :pinch_bgm
 ch0 wave=saw vol=4 T164 L8 O4 e > e < e > e < d > d < d > d  < c > c < c > c < b > b < b > b
 ch1 wave=tri vol=6 T164 L8 O2 e e g e d d f d  c c e c b b d b
-ch2 wave=noise vol=3 T164 L8 O6 c c c c c c c c  c c c c c c c c
+ch2 wave=noise vol=2 T164 L16 O6 r8 O7 c r O5 c r O7 c r O7 c r c r O5 c r O7 c r  r8 O7 c r O5 c r O7 c r O5 c r O6 c r O5 c r O4 c r
