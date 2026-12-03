@@ -65,12 +65,22 @@ Usakame のスクリプト実行環境は軽量 Ruby VM **mrubyedge** です。�
   uk edit spr game.rb
   uk edit map game.rb
   ```
-* **🤖 AI エージェントによる自動動作確認 & スクリーンショット検証**:
-  画面の描画結果を画像として自律確認したい場合は、以下を実行すると指定フレーム後に PNG を保存して自動終了します（構文エラーや実行時エラーがあれば標準エラー出力に表示されます）：
+* **🤖 AI エージェントによる自動動作確認 & スクリーンショット / アセット検証**:
+  画面の描画結果を画像として自律確認したい場合は、以下を実行すると指定フレーム後に PNG を保存して自動終了します（`-s` のパスを省略すると `screenshots/screenshot_001.png` へ自動連番保存されます）：
   ```bash
+  uk run game.rb -s --frames 60
+  # 明示パス指定も可能
   uk run game.rb --screenshot screenshots/check.png --frames 60
   ```
-  コードを変更した後はこのコマンドでクラッシュがないか・描画が意図通りかを自律的に確認してください。
+  また、スプライト・サウンド・タイルマップ単体をヘッドレス検証・画像出力する場合は、**必ず `-s`（自動連番またはパス指定）、`--wav`、`--no-play`、または `--check-only` を付与してください**（これらのフラグを省略すると人間向けの対話ライブプレビューウィンドウが起動して待機します）：
+  ```bash
+  uk spr game.rb -s                # screenshots/game_sprites_001.png に連番出力して即終了
+  uk spr game.rb :hero -s          # 単体スプライトを連番 PNG 出力
+  uk map game.rb -s                # screenshots/game_map_001.png に連番出力して即終了
+  uk sfx game.rb --check-only -q   # 全 @SFX / @MUSIC の無音・音割れ・曲長ズレ検証のみ実行
+  uk sfx game.rb :bgm --wav        # screenshots/game_bgm_001.wav に WAV 連番出力
+  ```
+  コードを変更した後はこれらのコマンドでクラッシュがないか・描画やアセットが意図通りかを自律的に確認してください。
 * **リソース分離・結合・配布ビルド**:
   ```bash
   uk unpack game.rb        # __END__ リソースを .spr / .map / .sfx に分離

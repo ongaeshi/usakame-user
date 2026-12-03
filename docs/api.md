@@ -162,10 +162,15 @@ end
 | **`spr_ext`** / **`spr_ex`** / **`spr_rot`** | `(id, x = 0, y = 0, rot = 0, scale_x = 1.0, scale_y = nil, flip_x = false, flip_y = false, pal = nil, alpha = 1.0)` | `nil` | 回転・拡大縮小・上下反転・パレットスワップ・不透明度を指定して描画します。`scale_y` を省略（`nil`）した場合は等倍スケーリング、別々に指定した場合は縦横独立スケーリング（Squash & Stretch）が行われます。回転・スケーリングはスプライトの中心ピボット基準です。 |
 | **`spr_clip`** | `(id, x, y, u, v, w, h, flip_x = false, flip_y = false, pal = nil, alpha = 1.0)` | `nil` | 指定したスプライト `id`（整数、`Symbol`、`String`）の左上原点を `(0, 0)` とみなし、ローカル座標 `(u, v)` から幅 `w` × 高さ `h` ピクセルを切り抜いて画面座標 `(x, y)` に描画します。`alpha`（`0.0`〜`1.0`）で不透明度を指定できます。 |
 | **`blt`** | `(x = 0, y = 0, bank = 0, u = 0, v = 0, w = 16, h = 16, rotate = 0, scale = 1.0, pal = nil, alpha = 1.0)` | `nil` | バンク `bank` の矩形領域 `(u, v, w, h)` を画面座標 `(x, y)` にピクセル転送描画します。第3引数 `bank` にはバンク番号（整数）のほか、スプライト名（`Symbol`、例: `:hero`）を渡すこともでき、その場合は該当スプライトの左上を原点とするローカル切り抜きとして動作します。`w` や `h` に負の値を指定すると反転します。第10引数 `pal` でパレットスワップ、第11引数 `alpha`（`0.0`〜`1.0`）で不透明度を指定できます。 |
-| **`map`** | `(cel_x = 0, cel_y = 0, sx = 0, sy = 0, cel_w = map.width, cel_h = map.height)` | `nil` | タイルマップのセル `(cel_x, cel_y)` から幅 `cel_w` × 高さ `cel_h` セル分の領域を、画面（ワールド）座標 `(sx, sy)` を左上基準として一括描画します（`1セル = 16 × 16`px、空マスはスキップ、タイル番号 `0` も有効なタイルとして描画されます）。 |
-| **`mget`** | `(cel_x = 0, cel_y = 0)` | `Integer` / `nil` | タイルマップ上のセル `(cel_x, cel_y)` に配置されているタイル番号（スプライトID）を返します。未設定セルまたは消去済みマスは **`nil`** を返します。`if mget(x, y) == spr_id(:wall)` のように判定可能です。 |
-| **`mset`** | `(cel_x = 0, cel_y = 0, val = nil)` | `nil` | タイルマップ上のセル `(cel_x, cel_y)` のタイル番号を設定します。`val` には整数IDのほか、スプライト名（`Symbol`、例: `:wall`）や1文字エイリアス（例: `"#"`）も指定可能です。`val` に `nil` を渡す（または第3引数を省略する）と該当セルを消去（空マス化）します。 |
-| **`mdel`** / **`mclear`** | `(cel_x = 0, cel_y = 0)` | `nil` | タイルマップ上のセル `(cel_x, cel_y)` に配置されているタイルを消去します（`mset(cel_x, cel_y, nil)` と同等）。 |
+| **`map`** | `([layer,] cel_x = 0, cel_y = 0, sx = 0, sy = 0, cel_w = map.width, cel_h = map.height, bank = nil)` | `nil` | タイルマップのセル `(cel_x, cel_y)` から幅 `cel_w` × 高さ `cel_h` セル分の領域を、画面（ワールド）座標 `(sx, sy)` を左上基準として一括描画します（`1セル = 16 × 16`px、空マスはスキップ、タイル番号 `0` も有効なタイルとして描画されます）。第1引数にマップ名（`Symbol` または `String`、例: `map(:bg_layer)`）を渡すと、カレントマップを切り替えずに指定レイヤーを直接描画します（未定義マップ名は `ArgumentError`）。画面外セルは事前カリングによりスキップされます。 |
+| **`map_use`** / **`use_map`** | `(name = :default)` | `nil` | `mget` / `mset` / `mdel` / `mclear` / `map` 等が操作するカレントマップを切り替えます（`Symbol` または `String`、`nil` で `:default`）。未定義のマップ名は `ArgumentError`（`:default` は `@MAP` 未定義でも空マップとして切り替え可能）。 |
+| **`map_reset`** | `(name = nil)` | `nil` | `mset` / `mdel` 等で実行中に変更されたセルを初期 `@MAP` 定義の状態へ復元します。`name = nil`（省略時）はカレントマップ、`:all` 指定時は全マップ、特定マップ名指定時はそのマップのみを初期化します（未定義マップ名は `ArgumentError`）。 |
+| **`map_size`** | `(name = nil)` | `[width, height]` | 指定マップ（`nil` でカレントマップ）のサイズ `[width, height]` を返します（空マップは `[0, 0]`、未定義マップ名は `ArgumentError`）。 |
+| **`mget`** | `(cel_x = 0, cel_y = 0)` | `Integer` / `nil` | カレントマップ上のセル `(cel_x, cel_y)` に配置されているタイル番号（スプライトID）を返します。未設定セルまたは消去済みマスは **`nil`** を返します。`if mget(x, y) == spr_id(:wall)` のように判定可能です。 |
+| **`mset`** | `(cel_x = 0, cel_y = 0, val = nil)` | `nil` | カレントマップ上のセル `(cel_x, cel_y)` のタイル番号を設定します。`val` には整数IDのほか、スプライト名（`Symbol`、例: `:wall`）や1文字エイリアス（例: `"#"`）も指定可能です。`val` に `nil` を渡す（または第3引数を省略する）と該当セルを消去（空マス化）します。 |
+| **`mdel`** / **`mclear`** | `(cel_x = 0, cel_y = 0)` | `nil` | カレントマップ上のセル `(cel_x, cel_y)` に配置されているタイルを消去します（`mset(cel_x, cel_y, nil)` と同等）。 |
+| **`mfind`** | `(tile_or_sym, name = nil)` | `Array` | 指定マップ（`nil` でカレントマップ）内で、指定された整数タイルID・スプライト名 `Symbol`（`:wall`, `:spawn` 等）・1文字エイリアスに一致する全セルの座標配列 `[[x, y], ...]` を `y` 昇順 → `x` 昇順で返します。 |
+| **`map_objects`** / **`objects`** | `(filter_type = nil, name = nil)` | `Array` | 指定マップ（`nil` でカレントマップ）に紐づく `@OBJECTS` の配列（各要素は `{type: ..., x: ..., y: ..., ...}` の Hash）を返します。`filter_type`（`Symbol` または `String`、`nil` で全件）指定時は `type` が一致するオブジェクトのみ返します。 |
 | **`print_text`** | `(text = "", x = 0, y = 0, col = 7, size = nil, alpha = 1.0, align = :left, outline = nil, shadow = nil)` | `nil` | 文字列 `text` を座標 `(x, y)` 基準、色 `col` の 1-bit ドット絵フォント（ASCII: `6×8`px、日本語全角・漢字: 美咲フォント `8×8`px、半角カナ: `4×8`px）でくっきり描画します。`size` 省略時（`nil`）は解像度によらずデフォルト `8`px で描画されます（`config(text_size: 16)` で全体のデフォルトを `16`px に変更可）。`size` で個別に `8` または `16`、`alpha`（`0.0`〜`1.0`、`nil` で `1.0`）、`align`（`:left` / `:center` / `:right`、複数行時は行ごとに整列）、`outline`（4近傍フチ取り色番号、`nil` で無効）、`shadow`（右下 `(+1, +1)` 影色番号、`nil` で無効）を位置引数で指定できます。 |
 | **`text_width`** | `(text = "", size = nil)` | `Integer` | 文字列 `text` の描画幅（ピクセル単位の整数）を返します。ASCII・全角・半角カナ・絵文字の混在や `\n` を含む複数行（最大行幅）に対応し、`size` 省略時は `config(text_size: ...)` のデフォルトサイズに従います。 |
 | **`text_height`** | `(text = "", size = nil)` | `Integer` | 文字列 `text` の描画高さ（ピクセル単位の整数：`行数 × 8` または `行数 × 16`、空文字列は `0`）を返します。 |
@@ -232,8 +237,8 @@ end
 * **`F9` キー（または `Shift+F12`）**: **アニメーションGIFを保存**。直近最大10秒間（または直前に `F8` を押した時点から現在まで）の画面を 30FPS アニメーションGIFとして `screenshots/screenshot_XXX.gif` に連番保存します。
 * **`F12` キー**: 現在の画面を**スクリーンショット撮影**。`screenshots/screenshot_XXX.png` にピクセルパーフェクトな PNG 形式（ウィンドウ倍率に応じたスケール）で連番保存されます。
 * **CLIからの自動撮影**:
-  * `uk run game.rb -s out.png -f 60` で指定フレーム経過後にPNGスクリーンショットを自動保存して終了します。
-  * `uk run game.rb --gif out.gif -f 180 --start-frame 30 -g` で指定フレーム区間（30FPS換算）のアニメーションGIFを自動録画して終了します（`-g` でガチャキー自動連打も併用可能）。
+  * `uk run game.rb -s [out.png] -f 60` で指定フレーム経過後に PNG スクリーンショットを自動保存して終了します（出力パス省略時は `screenshots/screenshot_001.png` の空き連番へ保存）。
+  * `uk run game.rb --gif [out.gif] -f 180 --start-frame 30 -g` で指定フレーム区間（30FPS換算）のアニメーション GIF を自動録画して終了します（パス省略時は `screenshots/screenshot_001.gif` の空き連番へ保存、`-g` でガチャキー自動連打も併用可能）。
 
 ### 2.7 背景描画 API（`bg` / `@BG`）
 
@@ -313,6 +318,7 @@ config(
 * **`save_clear()`**: この `save_id` + `save_salt` のセーブデータをすべて消去します。
 
 > **保存先の目安**
+> * **環境変数 `USAKAME_SAVE_DIR` 指定時（優先）**: `<USAKAME_SAVE_DIR>/<save_id>_<save_salt>.json`（空文字・空白のみの場合は無視され、OS 標準ディレクトリを使用します。CI やサンドボックス環境でのテストに便利です）
 > * **Windows**: `%APPDATA%\usakame\saves\<save_id>_<save_salt>.json`
 > * **macOS**: `~/Library/Application Support/usakame/saves/<save_id>_<save_salt>.json`
 > * **Linux**: `~/.local/share/usakame/saves/<save_id>_<save_salt>.json`
@@ -493,9 +499,17 @@ $SPRITES = [
 ]
 ```
 
-### 3.4 タイルマップ定義フォーマット（`@MAP` / `$MAP`）
+### 3.4 タイルマップ定義フォーマット（`@MAP` / `@OBJECTS` / `$MAP`）
 
-`__END__` セクション内に `@MAP [offset_x] [offset_y]` ブロックを記述することで、マップデータを定義できます。
+`__END__` セクション内に `@MAP [:name] [offset_x] [offset_y]` ブロックを記述することで、マップデータを定義できます。
+
+* **名前付き複数マップ（`@MAP :name`）**:
+  * `@MAP` や `@MAP 0 0` のように名前を省略した場合は、デフォルトマップ `:default` として扱われます。
+  * `@MAP :stage1`、`@MAP :boss_room 0 0`、`@MAP bg_layer` のように名前を指定すると、それぞれ独立したマップ／レイヤーとして保持されます。同じ名前の `@MAP` を複数回記述した場合は同一マップへ追記・上書きされます。
+  * ランタイムでは `map_use(:stage1)` で操作対象を切り替えたり、`map(:bg_layer)` でカレントマップを切り替えずに重ね描きしたりできます。
+* **`@OBJECTS [:name]` のマップ紐付け**:
+  * `@OBJECTS`（名前省略）は直前に宣言された `@MAP` のマップ名（未宣言なら `:default`）に紐付きます。`@OBJECTS :stage1` のようにマップ名を明示することも可能です。
+  * ランタイムでは `map_objects(filter_type = nil, name = nil)`（エイリアス `objects`）で取得できます。
 
 * **1文字エイリアス（凡例）宣言**:
   * `@MAP` セクション冒頭に `<1文字> = <スプライト名または整数ID>`（例: `W = :wall`、`$ = :coin`、`C = :chest`）の形式で凡例を宣言できます（`W=:wall` や `W: :wall` も可、1行に複数宣言も対応）。
@@ -581,9 +595,20 @@ WWWWWW
   * **MML 風記法**: `wave=pulse speed=2 c3 e3 g3 c4:fade` 等も引き続き利用可能です。
 * **`@MUSIC <id_or_symbol>`**: 整数 ID（`@MUSIC 0`）またはシンボル名（`@MUSIC :boss_theme`）でマルチトラック BGM（`ch0`..`ch3`）や SFX パターン行を定義できます。
 * `uk check` 実行時は、`@SFX` / `@MUSIC` の構文エラーおよびコード内の未定義シンボル・ID 呼び出し（`sfx(:typo)` 等）が静的に検証されます。
-* **非対話アセット確認 CLI（`uk preview` / `uk spr` / `uk sfx`）**:
-  * `uk spr [game.rb] [target] [-s out.png] [--scale N]`: ゲームループを回さず、`__END__` や外部 `.spr` の全スプライト・全アニメーションフレームを市松背景・ラベル付き PNG として出力します（`target` に `:golem` や ID を指定すると単体拡大出力）。
-  * `uk sfx [game.rb] [target] [-s out.png] [--no-play] [--watch]`: `@SFX` / `@MUSIC` / プリセット / インライン仕様を即座に試聴し、再生時間・Peak・RMS・クリッピング有無・無音判定の数値サマリを出力します。`-s out.png` 指定時は波形／エンベロープ（`@MUSIC` はチャンネル別簡易ピアノロール付き）を PNG 出力し、無音で完走します。
+* **アセット確認・ホットリロード付きライブプレビュー CLI（`uk preview [spr|sfx|map] [script.rb]` / `uk spr` / `uk sfx` / `uk map`）**:
+  * **モード切り替え規則**:
+    * **非対話モード（ウィンドウを開かず即終了）**: `-s` / `-o` / `--output`（パス指定あり・省略とも）、`--wav`（パス指定あり・省略とも）、`--check-only`（`--check`）、または `uk sfx` の `--no-play`（`--headless` / `--silent`）を指定した場合（`uk preview foo.rb -s` のように `<kind>` を省略した場合は `spr` 扱いになります）。
+    * **ライブプレビューウィンドウモード（ホットリロード有効 GUI）**: 上記フラグをいずれも指定しない場合（例: `uk preview`、`uk preview foo.rb`、`uk preview spr :hero`、`uk spr`、`uk preview sfx`、`uk map :stage1`）。`<kind>` 省略時は `SPR` モード始まりで起動し、1 つのウィンドウ左上の **`[ SPR ]` `[ SFX ]` `[ MAP ]` タブ**のクリック、または **`Ctrl+Tab` / `Ctrl+Shift+Tab`** で各リソースモードを切り替えられます。対象 `.rb` および `.spr` / `.map` / `.sfx` の保存を監視してリアルタイム反映し、編集途中の構文エラーやシンボル欠損時もウィンドウを落とさず直前の正常表示を維持したまま画面上部にエラー／警告バナーを表示します。ウィンドウ内で `F12` または `S` キーを押すと現在のプレビューを自動連番 PNG 保存（`sfx` モードでは `W` キーで選択中サウンドの自動連番 WAV 保存も対応）します。
+  * **ファイル名省略時の自動連番出力**: `-s` や `--wav` の直後の出力パスを省略（またはディレクトリを指定）すると、既存ファイルを上書きせず空き連番へ保存します（`-s game.rb` や `--wav :bgm` のように直後にソースファイルやシンボルが続く場合も誤上書き防止ガードによりパス省略と判定されます）。
+  * `uk spr [game.rb] [target] [-s [out.png]] [--scale N] [--check-only] [-q|--quiet]`:
+    * `-s` 指定時: 全スプライト（または `target` 単体）を市松背景・ラベル付き PNG として出力します（省略時は `screenshots/<stem>_sprites_001.png`、ターゲット指定時は `screenshots/<stem>_<target>_001.png`）。`--check-only` は検証のみ実行（定義 0 件時は SKIP 終了）。
+    * ライブウィンドウ時: ターゲット指定時は単体拡大＆下部フレームストリップ表示（`Space`:再生/一時停止、`Left`/`Right`:コマ送り、`Up`/`Down`:FPS変更、`B`:市松/黒/白背景切替、`G`:1pxグリッド切替、ホイール:倍率変更）。ターゲット省略時はカードグリッド一覧表示（クリック/`Enter` で単体フォーカス、`Esc` で一覧復帰）。
+  * `uk sfx [game.rb] [target] [-s [out.png]] [--wav [out.wav]] [--no-play] [--check-only] [-q|--quiet]`:
+    * 非対話時: 再生時間・Peak・RMS・クリッピング有無・無音判定、`@MUSIC` の 4ch 拍数／秒数と曲長不一致 `[WARNING]` を出力します。`-s` で波形／ピアノロール PNG（省略時 `screenshots/<stem>_sfx_001.png` / `<stem>_<target>_001.png`）、`--wav` で合成 WAV 音声（省略時 `screenshots/<stem>_<target>_001.wav`、インライン時は `screenshots/sfx_inline_001.wav`、ターゲット未指定時は全定義を `screenshots/<stem>_<name>_001.wav` として一括出力）を書き出します。`--check-only` は無音・音割れがあれば非ゼロ終了します。
+    * ライブウィンドウ時: 波形・4ch ピアノロール・再生インジケータを表示して試聴（`Space`/クリック:再生・停止、`L`:ループ切替、`W`:WAV連番保存、`S`/`F12`:PNG連番保存）。ターゲット省略時は全 `@SFX` / `@MUSIC` 一覧を表示し、**ホットリロード時に前回から変更・新規追加されたサウンドを自動検出して選択・即座に再生**します（複数変更時は `@MUSIC` 優先）。
+  * `uk map [game.rb] [:stage1] [-s [out.png]] [--scale N] [--check-only] [-q|--quiet]`:
+    * `-s` 指定時: 全 `@MAP`（または指定マップ）のタイル・座標ルーラー・空セル・未定義タイル警告枠・`@OBJECTS` オーバーレイを PNG 出力します（省略時は `screenshots/<stem>_map_001.png` / `<stem>_<target>_001.png`）。`--check-only` は未定義タイル参照があれば非ゼロ終了します。
+    * ライブウィンドウ時: ホイールでズーム、ドラッグ／矢印キーでパン移動（ホットリロード時もズーム倍率とパン位置を維持）、`G` でグリッド線、`O` で `@OBJECTS` オーバーレイ表示切替、複数 `@MAP` 時はタブクリックまたは `Tab` / 数字キー（`1`〜`9`）でマップを切り替え可能です。
 
 ---
 
