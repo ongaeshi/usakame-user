@@ -140,11 +140,12 @@ class KnightDXScene
     i = 0
     while i < objs.size
       o = objs[i]
+      ot = o[:type].to_sym
       cx = (o[:x] / @ts).to_i
       cy = (o[:y] / @ts).to_i
-      if o[:type] == :slime || o[:type] == :skull
-        @foes << { kind: o[:type], gx: cx, gy: cy, alive: true }
-      elsif o[:type] == :chest
+      if ot == :slime || ot == :skull
+        @foes << { kind: ot, gx: cx, gy: cy, alive: true }
+      elsif ot == :chest
         @chests << { gx: cx, gy: cy, taken: false }
       end
       i += 1

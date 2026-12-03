@@ -128,13 +128,14 @@ class TorchScene
     i = 0
     while i < objs.size
       o = objs[i]
-      if o[:type] == :mummy || o[:type] == :scarab
+      ot = o[:type].to_sym
+      if ot == :mummy || ot == :scarab
         @foes << {
-          kind: o[:type], x: o[:x].to_f, y: o[:y].to_f,
-          dir: i % 4, spd: o[:type] == :scarab ? 1.1 : 0.65,
-          hp: o[:type] == :mummy ? 2 : 1, flash: 0, alive: true
+          kind: ot, x: o[:x].to_f, y: o[:y].to_f,
+          dir: i % 4, spd: ot == :scarab ? 1.1 : 0.65,
+          hp: ot == :mummy ? 2 : 1, flash: 0, alive: true
         }
-      elsif o[:type] == :treasure
+      elsif ot == :treasure
         @relics << { x: o[:x].to_f, y: o[:y].to_f, taken: false }
       end
       i += 1

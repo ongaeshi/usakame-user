@@ -167,7 +167,7 @@ class ShinobiScene
     i = 0
     while i < objs.size
       o = objs[i]
-      ot = o[:type]
+      ot = o[:type].to_sym
       if ot == :samurai
         spec = $enemies[:samurai]
         @foes << {

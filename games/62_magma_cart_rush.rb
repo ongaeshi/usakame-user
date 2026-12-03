@@ -142,7 +142,7 @@ class CartScene
     i = 0
     while i < objs.size
       o = objs[i]
-      if o[:type] == :bat
+      if o[:type].to_sym == :bat
         @bats << { x: o[:x].to_f, y: o[:y].to_f, base_y: o[:y].to_f, phase: i * 1.1 }
       end
       i += 1

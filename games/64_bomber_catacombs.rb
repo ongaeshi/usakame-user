@@ -154,9 +154,10 @@ class BomberScene
       i = 0
       while i < objs.size
         o = objs[i]
+        ot = o[:type].to_sym
         @foes << {
-          kind: o[:type], x: o[:x].to_f, y: o[:y].to_f,
-          dir: i % 4, spd: o[:type] == :ghost ? 0.95 : 0.7, alive: true
+          kind: ot, x: o[:x].to_f, y: o[:y].to_f,
+          dir: i % 4, spd: ot == :ghost ? 0.95 : 0.7, alive: true
         }
         i += 1
       end
