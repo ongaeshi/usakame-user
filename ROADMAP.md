@@ -126,3 +126,24 @@ Phase 3 に引き続き、**ゲームバランスやエンティティ仕様の�
 | 58 | [x] | `games/58_hyper_rail_express.rb` | **HYPER RAIL EXPRESS** — 分岐器を切り替え複数列車を衝突させず駅へ導くリアルタイム鉄道運行パズル（全10ダイヤ＋無限） | 480x270 | ポイント切替＆貨車連結、`tone`/`@SFX` 汽笛・発車メロディ・走行リズム音、夜間ダイヤの `:gpu` 扇形前照灯ライトマップ、`mouse_wheel` 速度制御(1x-3x)、`save_set` ダイヤ★評価＆無限ベスト、`$cfg`/`$timetables` ハッシュ管理 |
 | 59 | [x] | `games/59_cyber_pinball_dx.rb` | **CYBER PINBALL SYMPHONY DX** — 【09進化版】DMD電光掲示板・回転ルーレット・マルチボールBGM搭載のワイド筐体ピンボール | 480x270 | バンパー連鎖 `sfx(:bumper, ..., pitch)` 音階上昇、マルチボール突入 `@MUSIC` 動的切替、`draw_surface(..., rot:, scale:)` 中央回転ルーレット＆DMD演出、ボール軌跡 `polyline` + `blend(:add)`、`save_set` ハイスコア＆最大コンボ保存、`$cfg`/`$bumpers` ハッシュ管理 |
 | 60 | [x] | `games/60_celestial_odyssey.rb` | **CELESTIAL ODYSSEY** — 60本記念・地上界と3つの神殿を巡り魔王を討つ見下ろしアクションRPG | 480x270 | 剣・弓・爆弾（`:pixel` ヒビ壁破壊）、暗闇神殿/魔王城 `:gpu` ライトマップ、`draw_surface(..., scale: 3.0)` ライブミニマップ、エリア/ボス別4曲 `@MUSIC`、日本語 `outline` UI、`save_set` 冒険セーブ＆剣強化、`$cfg`/`$zones`/`$enemies` ハッシュ管理 |
+
+---
+
+## Phase5 (61-70) 2026-12-04
+
+`docs/engine_feedback_phase4.md` のエンジン対応（名前付き複数タイルマップ `@MAP :name`・オブジェクト配置 `@OBJECTS :name`・ランタイムAPI `map(:layer)`/`map_use`/`map_reset`/`map_size`/`mfind`/`map_objects`、非対話検証CLI `uk map`/`uk sfx` 4ch拍数不一致警告/`--check-only`、`USAKAME_SAVE_DIR` 対応）および**タイルマップ全面解禁・サウンド個性化6原則**を最大限に活かす10本（完全新作8本＋劇的進化DX続編2本）。
+全作品でゲームバランスの浅いハッシュテーブル管理（`$cfg = { ... }` 等）を継続し、音楽ジャンル（スケール・拍子・波形・テンポ）が10本すべて異なるサウンド設計を行う。
+全10本完了後、`docs/games_showcase.md` への `Phase5 (61-70) 2026-12-04` 追記および `docs/engine_feedback_phase5.md` への振り返り・改善提案の記述を行う。
+
+| No. | Status | File | タイトル & コンセプト | 解像度 | 活用する新機能・サウンド個性・設計メモ |
+| :---: | :---: | :--- | :--- | :---: | :--- |
+| 61 | [ ] | `games/61_shinobi_scroll.rb` | **SHINOBI SCROLL** — 壁蹴り・鉤縄・手裏剣で月夜の城郭を駆ける横スクロール忍者アクション（全4幕） | 320x240 | `map(:bg_castle)` 背景装飾層＋`@MAP` 4幕（壊れる障子 `mdel`・竹槍）＋`@OBJECTS` 侍/弓兵/巻物、月光 `:gpu` ライトマップ、和風ヨナ抜き・都節4ch BGM（`T156` `pulse12` 尺八風リード＋小太鼓 `noise`）、`save_set` 最速＆巻物記録 |
+| 62 | [ ] | `games/62_magma_cart_rush.rb` | **MAGMA CART RUSH** — レール分岐切替とジャンプで崩落坑道を突破する炭鉱トロッコ高速アクション（全5坑道） | 320x240 | `@MAP :mine1..:mine5` 上中下レール・崩落橋 `mdel`・鉱石回収 `mset`・分岐ポイントタイル、前照灯＆溶岩 `:gpu` ライトマップ、カントリー・シャッフル跳ね4ch BGM（`T164` `saw`+`pulse` バンジョー風）、`save_set` 鉱石＆Sランク保存 |
+| 63 | [ ] | `games/63_sliding_knight_dx.rb` | **SLIDING KNIGHT DX** — 【13進化版】薄氷・矢印床・ワープ陣を滑る氷城詰めタクティクスパズル（全12面＋Undo） | 320x240 | `@MAP :stage01..:stage12`（1回で割れる薄氷 `mset`・方向転換矢印床・ワープ陣 `mfind`・鍵扉）＋`@OBJECTS` 敵/宝箱＋1手戻しUndo＆`map_reset` 即リトライ、3/4拍子クリスタルワルツ4ch BGM（`T132` `organ`+`sine` 4声）、`save_set` 最少手数★記録 |
+| 64 | [ ] | `games/64_bomber_catacombs.rb` | **BOMBER CATACOMBS** — 誘爆チェインと遺物強化で潜る迷宮ボンバー・ローグライト（1P探索＋2P対戦） | 320x240 | `@MAP` ソフトブロック爆破 `mdel`＆強化アイテム出現 `mset`（火力/爆弾数/キック）、十字爆風 `blend(:add)`＆`:gpu` 床焦げ跡デカール、`btn(..., 1)` 2P対戦マップ、ファンキー・ブルーノート4ch BGM（`T136` `phaser` クラビネット風＋オクターブベース）、`save_set` 到達階＆戦績 |
+| 65 | [ ] | `games/65_pharaoh_torch_quest.rb` | **PHARAOH TORCH QUEST** — 聖火と鏡ギミックで砂漠神殿の封印を解く見下ろし探索パズルRPG（全8室） | 320x240 | `@MAP :room01..:room08`＋`mfind(:brazier)` 全燭台点火開門・押しブロック・ひび壁爆破 `mdel`、聖火 `:gpu` `blend(:erase)` ライトマップ、フリジアン（アラビアン音階）4ch BGM（`T112` `pulse12` オーボエ風＋ダラブッカ刻み）、`save_set` 神殿秘宝コンプ保存 |
+| 66 | [ ] | `games/66_pocket_tactics_crown.rb` | **POCKET TACTICS CROWN** — 地形効果とノックバック水没連携で勝つターン制ミニSRPG（全8章） | 480x270 | `@MAP :chap1..:chap8` 地形効果 `mget`（森＝回避・砦＝回復・山＝高所・水/溶岩＝ノックバック水没即死）＋`@OBJECTS` 部隊配置、日本語 `outline` 戦術UI、バロック重厚マーチ4ch BGM（`T120` `organ`+`saw` 付点リズム＆対位法ハモリ）、`save_set` 章クリア＆無犠牲勲章 |
+| 67 | [ ] | `games/67_tank_ricochet_dx.rb` | **TANK RICOCHET DX** — 【07進化版】レンガ破壊＆跳弾予測線で攻略する戦車バトル（全12面＋2P協力/対戦） | 480x270 | `@MAP :mission01..:mission12`（爆破可能レンガ壁 `mdel`・鋼鉄反射壁・弾だけ通る水濠・地雷）＋`@OBJECTS`（固定砲台/重戦車/ステルス戦車）、`:gpu` 履帯轍デカール、2P協力＆対戦、ミリタリー・ブラス行進曲4ch BGM（`T140` `pulse`+`saw`＋スネアロール＆跳弾音階SFX）、`save_set` 進捗保存 |
+| 68 | [ ] | `games/68_coral_island_farm.rb` | **CORAL ISLAND FARM** — 南の島を耕作・水やり・自動化し灯台を再建するスローライフ開拓シム | 480x270 | `@MAP :island` の開墾・水やり・段階成長・スプリンクラー自動化を `mset` タイル遷移で表現、昼夕夜サイクル＆夜間ランタン `:gpu` ライトマップ、沖縄（琉球）音階チル4ch BGM（`T92` `sine`+`tri` 三線・マリンバ風、夜間曲切替）、`save_set` 島マップ＆資産丸ごと永続保存 |
+| 69 | [ ] | `games/69_neon_heist_grid.rb` | **NEON HEIST GRID** — 端末ハックでレーザー網を止め最上階金庫を破るサイバーステルス（全8フロア） | 320x240 | `@MAP :floor1..:floor8`（ダクト・セキュリティ端末 `mset` 解錠・床レーザー）＋`@OBJECTS` 巡回ガード/監視カメラ/機密、`polygonfill` 視界コーン＋`:gpu` 暗闇ライトマップ、クールジャズ・ウォーキングベース4ch BGM（`T124` `sine`+`pulse12` ⇔ 発覚時 `T172` 警報BGM切替）、`save_set` ゴースト評価保存 |
+| 70 | [ ] | `games/70_chrono_tower_70.rb` | **CHRONO TOWER 70** — 70本記念・「過去」と「未来」の双子タイルマップを切り替えて登る時空時計塔ARPG | 480x270 | 対になる `@MAP :past_*` ⇔ `:future_*` を `map_use` で瞬時切替（過去の `mset` 植樹・水門操作が未来の大木ツタ・乾いた水路へ波及）＋`map(:bg_gears)` 歯車背景層、時計塔守護者ボス戦、ゴシック・シンフォニック4ch BGM（`T148` 過去 `organ` ⇔ 未来 `phaser` アレンジ切替）、`save_set` 冒険＆時空石コンプ保存 |

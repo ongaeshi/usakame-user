@@ -2,9 +2,10 @@
 """Usakame game verification script.
 
 Performs:
-1. AST/token-aware Ruby scan for forbidden APIs and unimplemented mrubyedge methods.
-2. __END__ section scan for forbidden directives (@MAP/@SFX/@MUSIC) and @SPRITE dimensions.
-3. `uk check` (60F) and `uk check -g --frames <N>` (gacha input test).
+1. AST/token-aware Ruby scan for forbidden APIs, invalid btn IDs, and unimplemented mrubyedge methods.
+2. __END__ section scan for @SPRITE frame dimensions.
+3. Headless asset validation (`uk spr/sfx/map --check-only -q`), including @MUSIC channel length warnings.
+4. `uk check` (60F) and `uk check -g --frames <N>` (gacha input test).
 """
 
 from __future__ import annotations
@@ -632,6 +633,11 @@ def main() -> int:
     parser.add_argument("--gacha-frames", type=int, default=480, help="Frames for uk check -g (default: 480)")
     parser.add_argument("--uk", default="uk", help="Path to uk executable (default: uk)")
     parser.add_argument("--scan-only", action="store_true", help="Run static scan only (skip uk check)")
+    parser.add_argument(
+        "--allow-warnings",
+        action="store_true",
+        help="Do not fail when uk spr/sfx/map --check-only emits [WARNING]",
+    )
     args = parser.parse_args()
 
     game_path = Path(args.path)
@@ -661,6 +667,25 @@ def main() -> int:
 
     if args.scan_only:
         return 0
+
+    for subcmd in ("spr", "sfx", "map"):
+        res_asset = subprocess.run(
+            [args.uk, subcmd, str(game_path), "--check-only", "-q"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+        )
+        combined = (res_asset.stdout or "") + (res_asset.stderr or "")
+        if combined.strip():
+            print(combined.rstrip())
+        if res_asset.returncode != 0:
+            print(f"[ASSET ERROR] `uk {subcmd} --check-only` failed with exit code {res_asset.returncode}")
+            return res_asset.returncode
+        if not args.allow_warnings and "[WARNING]" in combined:
+            print(f"[ASSET WARNING->ERROR] `uk {subcmd}` reported [WARNING] (pass --allow-warnings to ignore)")
+            return 1
 
     res_60 = subprocess.run([args.uk, "check", str(game_path)], check=False)
     if res_60.returncode != 0:

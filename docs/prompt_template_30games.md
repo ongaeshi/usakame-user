@@ -262,3 +262,71 @@ Phase 5 以降の `/goal` プロンプトを作成する際は、以下のサウ
   - **ノイズドラム鉄則**: `ch2` などで `wave=noise` を使う場合は `vol=1〜2` に抑え、必ず `16分音符＋16分休符`（`c r`）のように発音を短く切って連続ノイズを防ぐこと（4・8小節目にフィルインを入れる）
   - **拍数一致と SFX 上書き**: `@MUSIC` の全チャンネル（`ch0`〜`ch3`）の総拍数を完全に一致させ、`uk sfx` で確認すること。また主要効果音は内蔵プリセットのままにせず `@SFX :name` で上書きし、作品固有の音色にすること
 ```
+
+---
+
+## 8. Phase 5 (61–70) 実行用 `/goal` プロンプトテンプレート
+
+新規セッションを開き（またはそのままチャットに）、以下のブロックをコピー＆ペーストして送信してください。
+
+```markdown
+/goal このリポジトリの `ROADMAP.md` にある `Phase5 (61-70) 2026-12-04` の未着手ゲーム（`[ ]`）を順番に、全10本（No.61〜70）すべて完成するまで連続で制作・検証・コミットし、最後にショーケース追記と Phase 5 フィードバック作成まで完了させてください。
+
+## 事前確認
+作業開始前に `AGENTS.md`、`ROADMAP.md`、`docs/api.md`、`docs/mrubyedge_api.md`、`docs/engine_feedback_phase4.md`、`.agents/skills/usakame-sprite/SKILL.md`（および大量タイル・小物生成時は `.agents/skills/usakame-sprite-fast/SKILL.md`）を確認してください。
+また、続編DXタイトル（63, 67）を制作する際は対応する前作（`games/13_sliding_knight.rb`, `games/07_tank_ricochet.rb`）および高品質リファレンス（`games/01_grapple_ascent_ver2.rb`, `games/52_echo_cavern_ver2.rb`）を参照し、タイルマップ・個性化4chサウンド・新APIによって見た目・音・レベルデザイン・遊び心地が劇的に進化したことが一目で分かる仕上がりにしてください。
+
+## Phase 5 の重視ポイント（タイルマップ解禁 ＆ サウンド個性化 ＆ Phase 4 フィードバック対応）
+`docs/engine_feedback_phase4.md` で整備された機能とタイルマップ解禁を活かし、`ROADMAP.md` の設計メモに沿って各ゲームの核となる遊び・演出に組み込んでください：
+- **タイルマップ ＆ オブジェクト配置の解禁（`@MAP` / `@OBJECTS` / `map_*` API）**:
+  - `__END__` での名前付き複数マップ `@MAP :stage1` / `@MAP :bg_layer` と 1文字エイリアス宣言（`W = :wall`, `$ = :coin` 等。`#` はコメント扱いになるためエイリアス文字には使わないこと）による明快なステージ・複数レイヤー設計
+  - `@OBJECTS [:stage1]`（`<type> <px> <py> [key=val ...]`、座標はピクセル単位）と `map_objects(filter_type, map_name)`（別名 `objects`）による敵・ギミック・宝箱等の宣言的配置
+  - ランタイム API の活用：カレント切替なしのレイヤー直接描画 `map(:bg_layer, ...)`、ステージ切替 `map_use(:stage2)`、リトライ時の初期マップ復元 `map_reset`、サイズ取得 `map_size`、特定タイルのセル座標一括検索 `mfind(:spawn)`
+  - **タイル判定の鉄則**: `mget(cx, cy)` は空マス・未設定セルに対して **`nil`** を返す（`-1` ではなく、タイル番号 `0` も真）。判定は `if mget(cx, cy)` や `mget(cx, cy) == spr_id(:wall)` と書き、消去には必ず **`mdel(cx, cy)`** または **`mset(cx, cy, nil)`** を使うこと（`-1` を渡すと `ArgumentError`）
+- **サウンド・BGM の個性化ルール（必須）**:
+  - **ワンパターン禁止**: `ch0` の「休符なし `L8` アルペジオ往復」および `ch1` の「`L4` ルート・5度交互」は禁止。休符（`r`）・付点（`4.`, `8.`）・ロングトーン（`2`, `1`）を織り交ぜて歌えるメロディにし、8〜16小節（Aメロ＋Bメロ）で展開をつけること（各行 `ch0 wave=pulse12 vol=4 T132 L8 O4 ...` のように `T`・`L`・`O` を明記し、場面やピンチに応じた複数 `@MUSIC` 切替も活用する）
+  - **4チャンネル活用**: `@MUSIC` は原則 `ch0`〜`ch3` をすべて使い、`ch3` 等を未使用にせず小音量（`vol=1〜2`）のハモリ（3度上等）・対旋律・合いの手（コール＆レスポンス）を入れること
+  - **音色・スケール差別化**: ゲームの世界観ごとにテンポ（`T80`〜`T175`）・拍子（3拍子・シャッフル・裏打ち等）・スケール（ヨナ抜き和風/中華、沖縄音階、フリジアン遺跡/アラビアン、ブルーノート等）と波形（`pulse12`, `organ`, `phaser`, `sine`, `saw`, `pulse`, `tri` 等）を使い分けること
+  - **ノイズドラム鉄則**: `wave=noise` は音符の長さだけホワイトノイズが鳴り続けるため、`vol=1〜2` に抑え、必ず `16分音符＋16分休符`（`L16 c r` 等）や休符中心で発音を短く切って連続ノイズを防ぐこと（4・8小節目の末尾にはフィルインを入れる）
+  - **拍数一致と SFX 上書き**: `@MUSIC` の全チャンネル（`ch0`〜`ch3`）の総拍数を完全に一致させ、`uk sfx` でチャンネル長不一致 `[WARNING]` がゼロであることを確認すること。また主要効果音（`:select`, `:confirm`, `:hit`, `:jump` 等）は内蔵プリセットのままにせず `@SFX :name` で上書き定義し、`wave:phaser`/`organ`/`pulse12` や `env:arp`/`vibrato`/多段スイープ（`freq:330->660->440`）で作品固有の音色に統一すること
+- **非対話アセット検証 CLI（`uk spr` / `uk sfx` / `uk map`）と永続セーブ**:
+  - **ヘッドレスフラグ必須**: `uk spr` / `uk sfx` / `uk map` 実行時は対話ライブプレビューウィンドウが開いて待機しないよう、**必ず `-s`、`--wav`、`--no-play`、または `--check-only` を付与**すること
+  - 全作品で `config(save_id: "...", save_salt: "...")` ＋ `save_set` / `save_get` による永続セーブを組み込む（サンドボックス実行時は必要に応じて環境変数 `USAKAME_SAVE_DIR=tmp/saves` を利用可）
+
+## 各ゲームの制作ルール
+1. **品質目標（両方満たすこと）**:
+   - 目標1: ユーザーが実際に少なくとも5分は夢中で遊べ、練られたステージ設計（`@MAP` 複数面/探索/ギミック等）・永続セーブ・個性的な音楽と効果音で繰り返し遊んで楽しいゲーム性
+   - 目標2: 画面も音も華やかでシェアしたくなる完成度（カスタム `@PALETTE` 高品質ドット絵・タイルマップ地形/装飾レイヤー・`:gpu` ライトマップ/デカール・`:pixel` サーフェス・ヒットストップ/シェイク）
+2. **パラメータのハッシュテーブル管理（必須設計ルール）**:
+   - バランス調整値やエンティティ仕様は定数・マジックナンバーに散らさず、**スクリプト冒頭の浅いハッシュテーブル（`$cfg = { ... }` 等、1〜2階層）に集約**すること（`uk run` ホットリロード対応）。最内側ホットループ直前のみローカル変数へキャッシュすること。
+3. **絶対制約（mrubyedge ＆ API 鉄則）**:
+   - **1ファイル完結**（`games/XX_<name>.rb`、外部画像・外部音源・外部 `.spr`/`.map`/`.sfx` ファイル不使用ですべて単一 `.rb` 内の `__END__` に記述）
+   - 描画・タイル・サウンドAPI（`line`, `rect`, `print_text`, `map`, `mget`, `mset`, `sfx`, `music`, `tone` 等）はキーワード引数非対応のため、すべて**位置引数**で渡す（`bg()`・`run()`・`config()`・`draw_surface()` のみキーワード引数可）
+   - 方向入力は必ずシンボル（`:left`, `:right`, `:up`, `:down`）、アクションボタンは整数 `1`（Z）・`2`（X）のみを使用する（`btn(0)` 等は `ArgumentError`）
+   - mrubyedge 未実装メソッド（`sample`, `shuffle`, `reverse`, `delete`, `key?`, `include?`, `fetch`, `dig`, `gsub`, `sub`, `even?`, `odd?`, `upto`, `downto`, `fill`）を使わない（`Hash#has_key?` と `Array#index` を使う）
+   - **ブロック引数の配列展開非対応**: `each do |a, b|` は使えないため、`mfind(:spawn)` 等の座標配列も必ず `each do |cell| cx = cell[0]; cy = cell[1]` で添字アクセスする
+   - `.each` ループ中に同じ配列へ `<<` しない、`attr_accessor` / `attr_reader` は1行6シンボル以下、Ruby側メソッドへのハッシュ引数は明示的 `({ ... })`、クラス継承/`super` 不使用
+   - `set_target(nil)`（または `render_to` ブロック）・`camera()`・`clip()`・`blend(:normal)`・`pal()` は HUD 描画前に必ずリセットする
+4. **1本完成ごとの必須検証＆自動コミット（許可待ちせず自動進行）**:
+   - `pwsh -NoProfile -File scripts/verify_game.ps1 games/<file>.rb` を実行し、終了コード 0 を確認する
+   - 非対話アセット検証を実行する（ウィンドウ起動防止のため必ず `-s` / `--no-play` / `--check-only` を付ける）：
+     - `uk spr games/<file>.rb -s tmp/sprites.png`（スプライト崩れ確認）
+     - `uk sfx games/<file>.rb --no-play -s tmp/sfx.png`（無音・音割れが無いこと、および全 `@MUSIC` の `ch0`〜`ch3` 拍数不一致 `[WARNING]` がゼロであることを確認）
+     - `@MAP` 使用作では `uk map games/<file>.rb -s tmp/map.png`（未定義タイル参照エラー 0 ＆ マップ構造・`@OBJECTS` 配置を `read_file` で目視確認）
+   - `uk run games/<file>.rb -s tmp/preview.png -f 60`（タイトル確認用）と `uk run games/<file>.rb -s images/<file>.png -f 180 -g`（ギャラリー保存用）でスクリーンショットを撮影し、`read_file` で目視確認する（UI被り・文字切れ・スプライト/マップ崩れ・カメラ/ブレンド戻し忘れがあれば修正して再検証）
+   - `ROADMAP.md` の該当行を `[x]` に更新し、簡潔な実装メモを追記する
+   - `git add` と `git commit` は連結せず**別々の単独コマンド**で実行し、1本ごとに即コミット（`feat(games): add <file> - <Title>`）して休まず次の未着手ゲームへ進む
+
+## 全10本完了後の仕上げタスク
+1. **`docs/games_showcase.md` の更新**:
+   - 末尾に `## Phase5 (61-70) 2026-12-04` 見出しを追加し、No.61〜70 の全10本について画像リンク（`../images/<file>.png`）、おすすめポイント、新機能（`@MAP`/`@OBJECTS`/`map_*`・個性化4chサウンド・ハッシュ設計等）の工夫点を追記する。
+2. **`docs/engine_feedback_phase5.md` の新規作成**:
+   - Phase 5（61〜70）の制作を通して判明した、タイルマップ（`@MAP`/`@OBJECTS`/`map_use`/`map_reset`/`mfind`/`uk map`）や個性化4chサウンド制作（`uk sfx` 拍数検証含む）の使用感・良かった点・新たに踏んだ制約や今後の改善要望を `docs/engine_feedback_phase4.md` と同等の構成でまとめる。
+3. **仕上げのコミット**:
+   - `docs/games_showcase.md` と `docs/engine_feedback_phase5.md` をコミットする（`git add` と `git commit` は単独コマンドで実行）。
+
+## 完了条件
+- `ROADMAP.md` の `Phase5 (61-70) 2026-12-04`（No.61〜70）がすべて `[x]` になり、全10本と `images/61_*.png`〜`images/70_*.png` が検証済みかつ1本ごとにコミットされていること
+- `docs/games_showcase.md` に `Phase5 (61-70) 2026-12-04` が追記され、`docs/engine_feedback_phase5.md` が作成・コミットされていること
+- `git status` がクリーンであること
+```
