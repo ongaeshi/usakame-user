@@ -330,3 +330,125 @@ Phase 5 以降の `/goal` プロンプトを作成する際は、以下のサウ
 - `docs/games_showcase.md` に `Phase5 (61-70) 2026-12-04` が追記され、`docs/engine_feedback_phase5.md` が作成・コミットされていること
 - `git status` がクリーンであること
 ```
+
+---
+
+## 9. Phase 6 (71–74) 実行用プロンプトテンプレート（1本ずつ自律反復 ＆ リモート検収フロー）
+
+Phase 6 では従来の「10本一括・無停止コミット」から切り替え、**1本ごとに自律反復チューニング（`.agents/skills/usakame-gamedev/SKILL.md`）を徹底して回し、リモート（iPhone等）から GIF・フィルムストリップ・20シード統計レポートを確認してからコミットする運用**にします。
+
+> **運用のコツ（新規セッション ＆ Hydrogen 等のモデル実行時）**:
+> - `/goal` は完了条件を満たすまで止まらないため、**プロンプトの完了条件を「未着手の1本（最初の `[ ]`）を仕上げて検収レポートを提示するところまで（コミットはユーザー承認後）」** に限定しています。
+> - 1本ごとに新規セッションを開いて同じ `9.1` のプロンプトを貼るだけで、`ROADMAP.md` の次の `[ ]`（71 → 72 → 73 → 74）が自動的に選ばれます。
+
+### 9.1 1本制作 ＆ リモート検収パック出力用 `/goal` プロンプト（コピペ用）
+
+```markdown
+/goal このリポジトリの `ROADMAP.md` にある `Phase6 (71-74) 2026-12-09` のうち、**最初の未着手ゲーム（`[ ]`）を 1本だけ** 対象とし、自律ゲーム開発スキル（`.agents/skills/usakame-gamedev/SKILL.md`）の3フェーズ反復チューニングフローで徹底的に制作・定量バランス調整・視覚/音声検証を行い、最後にリモート検収レポート（GIF・フィルムストリップ・20シード統計比較表）を提示してユーザーの確認を待ってください（※ユーザー承認前は `git commit` と `ROADMAP.md` の `[x]` 更新を行わないこと）。
+
+## 事前確認（必ず最初に読むこと）
+1. `AGENTS.md`、`ROADMAP.md`（`Phase6 (71-74)` の対象1本を特定）、`docs/api.md`、`docs/mrubyedge_api.md`
+2. `docs/engine_feedback_phase5.md` および `docs/engine_feedback_phase5_5.md`
+3. **`.agents/skills/usakame-gamedev/SKILL.md`** と `references/` 配下の3ファイル（`design-and-invariants.md`, `refinement-and-tuning.md`, `feel-visuals-and-sound.md`）
+4. `.agents/skills/usakame-sprite/SKILL.md`（主役・ボス等の高品質ドット絵）および `.agents/skills/usakame-sprite-fast/SKILL.md`（タイル・小物用）
+5. 続編DXタイトル（No.74 `74_star_diver_dx.rb`）の場合は前作 `games/06_star_diver.rb` および高品質リファレンス `games/01_grapple_ascent_ver2.rb` を参照すること。
+
+## 必須制作プロセス：自律3フェーズ反復ループ（一発書き終了は禁止）
+
+### Phase 1: コンセプト発散（3案比較）＆ 不変条件（Invariants）設計
+1. `ROADMAP.md` のテーマに沿いつつ、コアメカニクス・リスク＆リターンの具体案を **2〜3案比較** し、最も面白い1案を選定する（比較と選定理由を最終レポートに簡潔に載せること）。
+2. **退屈な最適解の排除**: 「放置（Idle）」「1ボタン連打（Mash）」「画面端ガン待ち」「安全地帯ループ」が最適解にならないルール（時間圧・前進/近接インセンティブ・連打隙やタイミング報酬・空白時間排除）を組み込む。
+3. **不変条件フックの実装**:
+   - `def uk_verify`: マップ整合性・必須オブジェクト存在・異常値（画面外脱出やHP破綻）検知を実装する。パズル作品（No.73）では **全ステージの最短手数BFSソルバー** を `uk_verify` 内に実装し、全ステージ可解かつ極端な短手数抜け道がないことを機械保証する。
+   - `def check_balance`: `score`, `survived_frames`, `hits`, `kills`, `stage_reached` 等の主要数値メトリクスを `Hash` で返し、`--seeds` 集計可能にする。
+
+### Phase 2: テストフック・3種ボット実装 ＆ 20シード統計による足し引き調整（最低3回計測）
+1. **CLI 引数 ＆ トレースフック（通常プレイ時はゼロ負荷）**:
+   - 冒頭に `$scene = arg(:scene, :title)`、`$stage = arg(:stage, 1)`、`$bot_mode = arg(:bot, :none)`（`:none` / `:idle` / `:mash` / `:human`）、`$god_mode = arg(:god, false)` を実装する。
+   - `update` 内で `trace({ ... })` および `trace_event(:hit / :kill / :clear / :dead, ...)` を記録する。
+2. **人間風ボット（`bot=human`）と比較ボット（`bot=idle`, `bot=mash`）**:
+   - `bot=human` は超人AIにせず、**反応遅延（10〜18F）・判断維持間隔（6〜12F）・見落とし率（10〜20%）** を持たせる。
+3. **データ駆動のアブレーション（要素の足し引き）チューニング**:
+   - `uk check games/<file>.rb scene=play bot=human --seeds 1..20 --frames 1800 --no-draw --stats`（および `bot=idle`, `bot=mash`）を実行する。
+   - 最初の実装値で終わりにせず、**敵仕様・弾速・出現間隔・リロード/ゲージ係数などを1〜2要素ずつ変更しては `--seeds 1..20 --no-draw --stats` を再計測する調整イテレーションを最低2回以上（計3回以上の計測）実施**し、Before / After の数値変化を確認する。
+   - 以下の健全性基準をすべて満たすまで `$cfg` を追い込むこと：
+     - `bot=human` の生存フレーム・スコア・クリア進捗が `bot=idle` および `bot=mash` を明確に上回ること
+     - 理不尽な開幕即死シード（`min` の極端な落ち込み）や退屈な空白時間（過大な Idle 率）がないこと
+     - 複数ステージ作品では `stage=1`, `stage=2`... の `--seeds 1..10` 比較で難易度が滑らかに上がること
+
+### Phase 3: 手触り（Game Feel）・リモート観戦導線・個性化4chサウンド仕上げ
+1. **手触り ＆ 視覚演出**:
+   - ヒットストップ（2〜5F）、画面揺れ（`camera` オフセット＋HUD前リセット）、被弾フラッシュ/無敵時間、先行入力（6〜8F）・コヨーテタイム（5〜7F、ジャンプ系）、撃破パーティクル、カスタム `@PALETTE` 明度階層、`:gpu` ライトマップ／永続デカールを仕上げる。
+2. **リモート（iPhone・パッドなし）観戦 ＆ タップ操作配慮（必須）**:
+   - タイトル画面にマウスクリック／画面タップ（`btnp(:mouse_l)`）で直接開始できる **`[ PLAY ]`** と **`[ AUTO DEMO ]`（`$bot_mode = :human` で音付き実戦プレイをライブ観戦、プレイ中も画面隅タップでタイトル復帰可）** のボタン領域を用意すること。
+   - パズル・タクティクス作品（No.73）はキーボード／パッドに加えてマウス／タップ（`:mouse_l`, `mouse_x`, `mouse_y`）のみで全操作・Undo・リトライが完結するようにすること。
+3. **サウンド・BGM の個性化ルール（必須・6原則）**:
+   - **ワンパターン禁止**: `ch0` の「休符なし `L8` アルペジオ往復」および `ch1` の「`L4` ルート・5度交互」は禁止。休符（`r`）・付点（`4.`, `8.`）・ロングトーン（`2`, `1`）を混ぜて歌えるメロディにし、8〜16小節（Aメロ＋Bメロ）で展開をつけること（各行に `T`・`L`・`O` を明記し、ピンチ・ボス等の複数 `@MUSIC` 切替も活用する）
+   - **4チャンネル完全活用**: `@MUSIC` は原則 `ch0`〜`ch3` をすべて使い、`ch3` 等で小音量（`vol=1〜2`）のハモリ（3度上等）・対旋律・合いの手を入れること
+   - **音色・スケール差別化**: `ROADMAP.md` の設計メモに沿い、作品固有のテンポ（`T80`〜`T175`）・拍子・スケール（フリジアン、ブレイクビーツ、6/8バロック、ハイスピードシンセ等）と波形（`pulse12`, `organ`, `phaser`, `sine`, `saw`, `pulse`, `tri`）を使い分けること
+   - **ノイズドラム鉄則**: `wave=noise` は `vol=1〜2` に抑え、必ず `16分音符＋16分休符`（`L16 c r` 等）で短く切って連続ホワイトノイズを防ぐこと（4・8小節末尾にフィルインを入れる）
+   - **拍数一致と `@SFX` 上書き**: `@MUSIC` の `ch0`〜`ch3` 総拍数を完全一致させ、`uk sfx` の拍数不一致 `[WARNING]` をゼロにすること。主要効果音（`:jump`, `:hit`, `:select`, `:confirm` 等）は内蔵プリセットのままにせず `@SFX :name` で上書き定義し、作品固有のシンセ音色に統一すること
+
+## 技術制約・Phase 5 / 5.5 仕様（絶対遵守）
+- **1ファイル完結**: `games/XX_<name>.rb`（外部画像・外部音源・外部 `.spr`/`.map`/`.sfx` 不使用、すべて `__END__` 内に記述）
+- **パラメータのハッシュ管理**: バランス調整値やエンティティ仕様は定数・マジックナンバーに散らさず、**冒頭の浅いハッシュテーブル（`$cfg = { ... }` 等、1〜2階層）に集約**し、最内側ホットループ直前のみローカル変数へキャッシュする
+- **永続セーブ**: `config(save_id: "...", save_salt: "...")` ＋ `save_set` / `save_get` を組み込む
+- **mrubyedge ＆ API 鉄則**:
+  - `map_objects` / `objects` の返却 Hash の `o[:type]` は **`Symbol`**（例: `:knight`）で返る
+  - `nil.to_i` / `nil.to_f` / `nil.to_a` / `nil.to_h` および `Symbol#to_sym` は使用可
+  - **動的シンボル補間 `:"prefix_#{var}"` は実行時パニック（`OP_INTERN` 未実装）のため絶対禁止**（シンボルリテラルのテーブル管理または `"prefix_#{var}".to_sym` を使う）
+  - 未実装・禁止メソッド（`sample`, `shuffle`, `reverse`, `delete`, `key?`, `include?`, `fetch`, `dig`, `gsub`, `sub`, `even?`, `odd?`, `upto`, `downto`, `fill`）およびブロック引数の配列展開（`each do |a, b|`）を使わない（`Hash#has_key?` と `Array#index` を使う）
+  - `mget(cx, cy)` の空マスは `nil`（消去は `mdel` または `mset(cx, cy, nil)`）。描画・タイル・サウンドAPIはすべて**位置引数**（`bg`, `run`, `config`, `draw_surface` のみキーワード引数可）
+  - 方向入力はシンボル（`:left`, `:right`, `:up`, `:down`）、アクションボタンは整数 `1`・`2`、マウスは `:mouse_l` 等のみ（`btn(0)` 等は `ArgumentError`）
+  - `.each` 中の同一配列 `<<` 禁止、`attr_accessor` / `attr_reader` は1行6シンボル以下、Ruby側メソッドへのハッシュ引数は明示的 `({ ... })`、クラス継承/`super` 不使用
+  - HUD 描画前に `set_target(nil)`・`camera()`・`clip()`・`blend(:normal)`・`pal()` を必ずリセットする
+
+## 完了ゲート ＆ リモート検収パックの作成（すべて通過必須）
+1. **厳格ヘッドレス検証（終了コード 0・警告ゼロ必須）**:
+   - `pwsh -NoProfile -File scripts/verify_game.ps1 games/<file>.rb`
+   - `uk check games/<file>.rb -g --frames 360 --strict --stats`（テキストはみ出し・未使用 `@SPRITE`/`@OBJECTS`・`uk_verify` 違反がゼロであること）
+2. **3種ボットの20シード最終統計取得**:
+   - `uk check games/<file>.rb scene=play bot=idle --seeds 1..20 --frames 1800 --no-draw --stats`
+   - `uk check games/<file>.rb scene=play bot=mash --seeds 1..20 --frames 1800 --no-draw --stats`
+   - `uk check games/<file>.rb scene=play bot=human --seeds 1..20 --frames 1800 --no-draw --stats`
+3. **非対話アセット検証 ＆ 視覚・GIFキャプチャ（必ずヘッドレスフラグを付与）**:
+   - `uk spr games/<file>.rb -s tmp/sprites.png`
+   - `uk sfx games/<file>.rb --no-play -s tmp/sfx.png`（音割れ・無音・4ch拍数ズレ警告ゼロ確認）
+   - （`@MAP` 使用時）`uk map games/<file>.rb -s tmp/map.png`
+   - `uk run games/<file>.rb -s tmp/preview.png -f 60`（タイトル画面＆`[AUTO DEMO]` ボタン表示確認）
+   - `uk run games/<file>.rb scene=play bot=human --strip tmp/strip.png --frames 30..210 --step 15`（`read_file` で動き・軌道・ヒットストップ・UI被りを目視検査し、問題があれば修正して再撮影）
+   - `uk run games/<file>.rb scene=play bot=human -s images/<file>.png -f 180`（ギャラリー用スクリーンショット保存）
+   - `uk run games/<file>.rb scene=play bot=human --gif tmp/<file>_play.gif -f 240 --start-frame 30`（リモート確認用4秒プレイGIF生成）
+4. **リモート検収 Artifact の作成とユーザー確認待ち**:
+   - 生成した `tmp/<file>_play.gif`・`tmp/strip.png`・`tmp/preview.png` を Artifact ディレクトリへコピーして Markdown Artifact に埋め込み、以下を簡潔にまとめた検収レポートを提示して停止すること：
+     1. 比較した3案と採用メカニクス・排除した退屈な最適解
+     2. アブレーション調整の推移（Before → After で何を変え、数値がどう改善したか）
+     3. 最終20シード統計表（`idle` vs `mash` vs `human` の mean / min / max / median）
+     4. サウンド構成（スケール・テンポ・4chの役割分担）
+
+## このプロンプトの完了条件
+- 対象の未着手ゲーム **1本** が上記すべての検証ゲートをエラー・警告ゼロで通過し、画像埋め込み済みの検収レポート Artifact がユーザーに提示されていること（コミットはユーザーのフィードバック・承認後に行う）。
+```
+
+---
+
+### 9.2 リモート（iPhone）確認後の返信用ショートプロンプト集
+
+検収レポートを iPhone で確認したあと、状況に応じて以下をそのまま返信してください。
+
+- **① 一発OKでコミットして終了（次のゲームは別セッションでやる場合）**:
+  ```markdown
+  OKです！`ROADMAP.md` の該当行を `[x]` に更新して実装メモを追記し、`git add` と `git commit`（`feat(games): add <file> - <Title>`）を連結せず別々の単独コマンドで実行して完了してください。
+  ```
+- **② 気になる点をリモート調整させる場合**:
+  ```markdown
+  以下の点を調整して、再度 `--seeds 1..20` の統計比較とプレイGIF・フィルムストリップを更新して見せてください：
+  - （例：序盤の敵弾をもう少し遅くして、コンボ倍率の伸びを派手にしてください）
+  ```
+- **③ 全4本（No.71〜74）のコミット完了後、ショーケース＆Phase 6フィードバックをまとめる仕上げ用**:
+  ```markdown
+  Phase 6 の全4本（No.71〜74）が完成したので、仕上げとして以下を実行・コミットしてください（`git add` と `git commit` は単独コマンドで実行）：
+  1. `docs/games_showcase.md` の末尾に `## Phase6 (71-74) 2026-12-09` を追記し、No.71〜74 の画像リンク（`../images/<file>.png`）、おすすめポイント、自律チューニング＆サウンド設計の工夫点をまとめる。
+  2. `docs/engine_feedback_phase6.md` を新規作成し、自律3フェーズ開発（`--seeds`/`--no-draw`/`--stats`/`uk_verify`/`check_balance`/`--strict`/`--strip`/ボット調整）の実戦での効果・新たに気づいた課題・今後の改善要望（`uk browser` でのスマホ確認向けバーチャルパッドオーバーレイ表示やリモート試聴支援などを含む）を整理する。
+  ```
+

@@ -147,3 +147,19 @@ Phase 3 に引き続き、**ゲームバランスやエンティティ仕様の�
 | 68 | [x] | `games/68_coral_island_farm.rb` | **CORAL ISLAND FARM** — 南の島を耕作・水やり・自動化し灯台を再建するスローライフ開拓シム | 480x270 | `@MAP :island` の開墾・水やり・成長・スプリンクラー自動化(`mfind`/`mset`)、昼夕夜サイクル＆夜間ランタン `:gpu` ライトマップ、琉球音階昼夜2曲4ch BGM（`T92`/`T80` `sine`+`tri`）、`save_set` 島マップ＆資産永続保存実装 |
 | 69 | [x] | `games/69_neon_heist_grid.rb` | **NEON HEIST GRID** — 端末ハックでレーザー網を止め最上階金庫を破るサイバーステルス（全8フロア） | 320x240 | `@MAP :floor1..:floor8`（ダクト・端末 `mset` 解錠・レーザー `mdel`）＋`@OBJECTS` 警備員/カメラ/機密、`polygonfill` 視界コーン＋`:gpu` 暗闇ライトマップ、クールジャズ4ch BGM(`T124`)⇔警報BGM(`T172`)切替、`save_set` ゴースト評価保存実装 |
 | 70 | [x] | `games/70_chrono_tower_70.rb` | **CHRONO TOWER 70** — 70本記念・「過去」と「未来」の双子タイルマップを切り替えて登る時空時計塔ARPG | 480x270 | 対になる `@MAP :past_1..4` ⇔ `:future_1..4` を `map_use` で瞬時切替（過去の苗木/水門操作が未来のツタ橋・水路排水へ波及）＋`map(:bg_gears)` 歯車背景層、守護者ボス戦、ゴシック4ch BGM(`organ` ⇔ `phaser` アレンジ切替)、`save_set` 冒険＆時空石コンプ保存実装 |
+
+---
+
+## Phase6 (71-74) 2026-12-09
+
+`docs/engine_feedback_phase5.md`（`map_objects` `:type` シンボル化、`nil.to_i` 対応、`:"...#{}"` 禁止、自動撮影インメモリセーブ）および `docs/engine_feedback_phase5_5.md`・`.agents/skills/usakame-gamedev/SKILL.md` の**自律3フェーズ反復チューニングフロー**（3案発散＆不変条件 `uk_verify`/`check_balance` → `idle`/`mash`/`human` ボット＆`--seeds 1..20 --no-draw --stats` アブレーション調整 → `--strip`/`--strict`＆個性化4chサウンド仕上げ）で「量より面白さの完成度」を徹底追求する厳選4本。
+リモート（iPhone・パッドなし）検収に対応するため、**1本完成ごとに「プレイGIF＋フィルムストリップ＋20シード統計レポート」を提示してユーザー確認を挟み**、タイトル画面にはタップ（`:mouse_l`）で起動できる **`DEMO`（`bot=human` 音付きライブ観戦）** を標準搭載する。
+全4本完了後、`docs/games_showcase.md` への `Phase6 (71-74) 2026-12-09` 追記および `docs/engine_feedback_phase6.md` への振り返り・改善提案（`uk browser` スマホ用バーチャルパッド要望等を含む）の記述を行う。
+
+| No. | Status | File | タイトル & コンセプト | 解像度 | 自律チューニング検証軸・サウンド個性・設計メモ |
+| :---: | :---: | :--- | :--- | :---: | :--- |
+| 71 | [ ] | `games/71_recall_chakram.rb` | **RECALL CHAKRAM** — 投げて引き戻す巨大チャクラム刃の往復軌道で敵群を一網打尽にする1画面剣戟アリーナ | 256x256 | 【1画面アーケード検証】手元に刃がない間の無防備リスク×引き戻し複数巻き込み倍率＆ボタン2刃位置ブリンク回収、`bot=human`(反応遅延12F) vs `idle`/`mash` 20シードアブレーション調整、`:gpu` 斬撃痕デカール＆ライトマップ、スパニッシュ・フリジアン4ch BGM(`T154` `saw`+`pulse12`)、タップDEMO観戦対応 |
+| 72 | [ ] | `games/72_recoil_gunboots.rb` | **RECOIL GUNBOOTS** — 下撃ちショットガンの反動ジャンプと敵踏みリロードで遺跡縦穴を突破するガンブーツ・アクション（全6面） | 320x240 | 【ステージ制アクション手触り検証】`@MAP :stage1..:stage6`＋`@OBJECTS`、`stage=N` 直行＆20シード面別クリア率・難易度曲線調整、`--strip` での反動ジャンプ軌道・コヨーテタイム(6F)・先行入力(7F)・ヒットストップ検証、ブレイクビーツ風ロック4ch BGM(`T148` `pulse`+`phaser`)、タップDEMO観戦対応 |
+| 73 | [ ] | `games/73_magnet_clockwork.rb` | **MAGNET CLOCKWORK** — N/S磁力パルスで鉄箱と自動人形を連鎖誘導する磁力からくりタクティクスパズル（全10面＋Undo） | 320x240 | 【`uk_verify` ソルバー保証＆タップ完全操作検証】`@MAP :stage01..:stage10`、`def uk_verify` 内で全10面の最短手数BFSソルバーを実行し「必ず解ける＆極端な短手数抜け道がない」ことを機械保証、マウス/iPhoneタップ(`:mouse_l`)のみで全操作＋Undo＋DEMO観戦対応、6/8拍子トイボックス・ハープシコード4ch BGM(`T126` `pulse12`+`organ`) |
+| 74 | [ ] | `games/74_star_diver_dx.rb` | **STAR DIVER DX** — 【06進化版】グレイズ近接倍率・3択ビルド勝率均衡・5ゾーン弾幕ボスを20シード統計で磨き上げた縦STG | 256x256 | 【過去作自律チューニング進化検証】前作 `06_star_diver.rb` を新基盤で全面刷新、かすり(Graze)ゲージ倍率・ビルド別 `bot=human` 20シード生存/突破率の均等化調整・空白時間(Idle率)排除、16-bit `@PALETTE` ドット絵＋`:gpu` 加算レーザー発光、通常(`T160`)⇔ボス(`T174`) 4chシンセBGM動的切替、タップDEMO観戦対応 |
+
