@@ -170,7 +170,7 @@ end
 | **`mset`** | `(cel_x = 0, cel_y = 0, val = nil)` | `nil` | カレントマップ上のセル `(cel_x, cel_y)` のタイル番号を設定します。`val` には整数IDのほか、スプライト名（`Symbol`、例: `:wall`）や1文字エイリアス（例: `"#"`）も指定可能です。`val` に `nil` を渡す（または第3引数を省略する）と該当セルを消去（空マス化）します。 |
 | **`mdel`** / **`mclear`** | `(cel_x = 0, cel_y = 0)` | `nil` | カレントマップ上のセル `(cel_x, cel_y)` に配置されているタイルを消去します（`mset(cel_x, cel_y, nil)` と同等）。 |
 | **`mfind`** | `(tile_or_sym, name = nil)` | `Array` | 指定マップ（`nil` でカレントマップ）内で、指定された整数タイルID・スプライト名 `Symbol`（`:wall`, `:spawn` 等）・1文字エイリアスに一致する全セルの座標配列 `[[x, y], ...]` を `y` 昇順 → `x` 昇順で返します。 |
-| **`map_objects`** / **`objects`** | `(filter_type = nil, name = nil)` | `Array` | 指定マップ（`nil` でカレントマップ）に紐づく `@OBJECTS` の配列（各要素は `{type: ..., x: ..., y: ..., ...}` の Hash）を返します。`filter_type`（`Symbol` または `String`、`nil` で全件）指定時は `type` が一致するオブジェクトのみ返します。 |
+| **`map_objects`** / **`objects`** | `(filter_type = nil, name = nil)` | `Array` | 指定マップ（`nil` でカレントマップ）に紐づく `@OBJECTS` の配列（各要素は `{type: :enemy, x: 64, y: 80, ...}` の Hash、`:type` の値は **`Symbol`**）を返します。`filter_type`（`Symbol` または `String`、`nil` で全件）指定時は `type` が一致するオブジェクトのみ返します。 |
 | **`print_text`** | `(text = "", x = 0, y = 0, col = 7, size = nil, alpha = 1.0, align = :left, outline = nil, shadow = nil)` | `nil` | 文字列 `text` を座標 `(x, y)` 基準、色 `col` の 1-bit ドット絵フォント（ASCII: `6×8`px、日本語全角・漢字: 美咲フォント `8×8`px、半角カナ: `4×8`px）でくっきり描画します。`size` 省略時（`nil`）は解像度によらずデフォルト `8`px で描画されます（`config(text_size: 16)` で全体のデフォルトを `16`px に変更可）。`size` で個別に `8` または `16`、`alpha`（`0.0`〜`1.0`、`nil` で `1.0`）、`align`（`:left` / `:center` / `:right`、複数行時は行ごとに整列）、`outline`（4近傍フチ取り色番号、`nil` で無効）、`shadow`（右下 `(+1, +1)` 影色番号、`nil` で無効）を位置引数で指定できます。 |
 | **`text_width`** | `(text = "", size = nil)` | `Integer` | 文字列 `text` の描画幅（ピクセル単位の整数）を返します。ASCII・全角・半角カナ・絵文字の混在や `\n` を含む複数行（最大行幅）に対応し、`size` 省略時は `config(text_size: ...)` のデフォルトサイズに従います。 |
 | **`text_height`** | `(text = "", size = nil)` | `Integer` | 文字列 `text` の描画高さ（ピクセル単位の整数：`行数 × 8` または `行数 × 16`、空文字列は `0`）を返します。 |
@@ -208,12 +208,37 @@ end
 > [!NOTE]
 > 将来 4 ボタンに拡張する際はアクションボタンとして整数 `3`, `4` を追加予定です。現時点では `1`, `2` 以外の整数（`0` や `3` 以上）を渡すと `ArgumentError` が発生します。
 
-### 2.4 システム & リスタートAPI
+### 2.4 システム・実行時引数・リスタートAPI
 
-| メソッド | 引数とデフォルト値 | 戻り値 | 説明 |
+| メソッド / 定数 | 引数とデフォルト値 | 戻り値 / 型 | 説明 |
 | :--- | :--- | :--- | :--- |
 | **`fps`** | `()` | `Integer` | 現在のフレームレート（FPS）を返します。 |
-| **`restart`** / **`reset`** | `()` | `nil` | ゲームを先頭からリスタートし、シーン状態、グローバル変数やタイルマップ、再生音を初期状態に初期化します。 |
+| **`restart`** / **`reset`** | `()` | `nil` | ゲームを先頭からリスタートし、シーン状態、グローバル変数やタイルマップ、再生音を初期状態に初期化します（起動時引数は維持されます）。 |
+| **`arg`** | `(key, default = nil)` | `default` の型に応じた値 | CLI の `-a key=val` / `--arg key=val`（`=val` 省略時は `"1"`）または `<script.rb>` 直後の `key=val` 引数を取得します。`key` は `:stage` / `"stage"` のどちらでも指定でき、未指定時は `default` をそのまま返します。 |
+| **`ARGS`** | 定数 | `Hash` (`Symbol => String`) | パース済み実行時引数の Hash 定数です（例: `{ stage: "4", god: "1" }`）。 |
+| **`ENV`** | 定数 | `Hash` (`String => String`) | OS 環境変数を格納した Hash 定数です（WebAssembly / `wasm32` 環境では空 Hash `{}`）。 |
+| **`ARGV`** / **`$ARGV`** | 定数 / グローバル変数 | `Array<String>` | `<script.rb>` より後ろに渡された位置引数の文字列配列です。 |
+| **`srand`** | `(seed = nil)` | `nil` | 乱数シードを設定します（`Random.srand` も利用可、`nil` で現在時刻から初期化）。 |
+| **`trace`** | `(hash)` | `nil` | `--trace` 指定時のみ、そのフレームの任意状態（`Hash`）を記録します（通常実行時はゼロ負荷 no-op）。 |
+| **`trace_event`** | `(name, data = nil)` | `nil` | `--trace` 指定時のみ、`:clear` / `:hit` 等のイベント名と付随データを記録します（通常実行時はゼロ負荷 no-op）。 |
+
+#### `arg(key, default = nil)` の自動型変換ルール
+引数が指定されている場合、`default` の型に合わせて自動的に変換して返します（ホットリロードや `restart` 時も引数は維持されます）。
+* `Integer`（例: `arg(:stage, 1)`）→ 整数へ変換（不正数値時は `default` を返す）
+* `Float`（例: `arg(:speed, 1.5)`）→ 浮動小数点数へ変換（不正数値時は `default` を返す）
+* `Symbol`（例: `arg(:scene, :title)`）→ 先頭 `:` を除いて `Symbol` 化（`scene=boss` → `:boss`）
+* `true` / `false`（例: `arg(:god, false)`）→ `"1"`, `"true"`, `"yes"`, `"on"` は `true`、`"0"`, `"false"`, `"no"`, `"off"`, `""` は `false`（それ以外は `default`）
+* `String` または `default == nil`（例: `arg(:name, "P1")`, `arg(:mode)`）→ `String`（未指定時は `default` または `nil`）
+
+```ruby
+# CLI 例:
+#   uk run game.rb --arg stage=4 --arg god
+#   uk run game.rb stage=4 scene=boss -s -f 60
+#   uk check game.rb stage=4 -a god
+$start_stage = arg(:stage, 1)       # => 4 (Integer)
+$god_mode    = arg(:god, false)     # => true (Boolean)
+$init_scene  = arg(:scene, :title)  # => :boss (Symbol)
+```
 
 ### 2.5 ホットリロードとリスタート
 
@@ -239,6 +264,11 @@ end
 * **CLIからの自動撮影**:
   * `uk run game.rb -s [out.png] -f 60` で指定フレーム経過後に PNG スクリーンショットを自動保存して終了します（出力パス省略時は `screenshots/screenshot_001.png` の空き連番へ保存）。
   * `uk run game.rb --gif [out.gif] -f 180 --start-frame 30 -g` で指定フレーム区間（30FPS換算）のアニメーション GIF を自動録画して終了します（パス省略時は `screenshots/screenshot_001.gif` の空き連番へ保存、`-g` でガチャキー自動連打も併用可能）。
+  * `uk run game.rb --strip [out.png] --frames 60..240 --step 15` で指定区間の画面を `--step` フレーム間隔（デフォルト `15`、`--frames` 省略時は `120`）でキャプチャし、各コマにフレーム番号ラベル（`#60`, `#75` 等）を付けたグリッド状のコンタクトシート PNG を 1 枚に合成して終了します（出力パス省略時は `screenshots/<stem>_strip_001.png` の空き連番へ保存）。
+  * `uk check` / `uk run` ともに `--inputs <play.json>`（`frame` / `frames` 単位の `btns`, `mouse`, `click` 指定による決定論的入力再生）、`--seed <N>`（乱数シード固定、`--inputs` 指定時は未指定でも固定シード初期化）、`--trace <trace.json>`（`trace()` / `trace_event()` / `--trace-vars px,py,hp` のフレーム履歴 JSON 出力）を併用できます。
+  * `uk run game.rb --record [play.json] [--seed <N>]` を指定すると、人間プレイのボタン・マウス入力と使用シードを自動ランレングス圧縮（連続フレームは `"frames": "12..28"`、単発は `"frame": 10`、無入力省略）し、`--inputs` でそのまま再生可能な JSON として保存します（パス省略時は `screenshots/<stem>_record_001.json` へ自動連番保存。ウィンドウを閉じるか `F10` キーで保存、`--inputs` との同時指定は不可）。
+  * `uk check game.rb --stats`（`--gacha` / `--inputs` / `--arg` と併用可）を指定すると、シーン／ステージ別の滞在フレーム数、`trace_event` 回数、1フレームあたりの `spr` 描画数・SFX 発火数・Idle 率を標準出力へサマリ出力します。また、スクリプトに `def uk_verify` や `def check_balance` を定義しておくと `uk check` 時に自動実行され、例外または `false` を返した場合に検証失敗として検出できます。
+  * `uk check game.rb --seeds <spec> [--no-draw] [--stats]` を指定すると、単一プロセス内でスクリプトを 1 回だけコンパイルしたうえで複数シード（`1..20` / `1..=20` / `1,2,5`、`--seed` との同時指定は不可）を連続実行し、全シードのフレーム数・Idle 率・`trace_event` 回数・`check_balance` 返却 Hash 数値項目の **mean / min / max / median** を集約出力します。`--no-draw` 併用時は `draw` をスキップして高速実行します（描画依存メトリクスは `N/A (no-draw)` 表記）。
 
 ### 2.7 背景描画 API（`bg` / `@BG`）
 
@@ -323,7 +353,8 @@ config(
 > * **macOS**: `~/Library/Application Support/usakame/saves/<save_id>_<save_salt>.json`
 > * **Linux**: `~/.local/share/usakame/saves/<save_id>_<save_salt>.json`
 > * **WASM（ブラウザ）**: `localStorage` のキー `usakame_save:<save_id>:<save_salt>`
-> * **ヘッドレス検証（`uk check`）**: インメモリのみで動作し、実環境のセーブデータは書き換えません。
+> * **ヘッドレス検証（`uk check`）**: 常にインメモリのみで動作し、実環境のセーブデータは書き換えません。
+> * **自動撮影終了モード（`uk run` の `-s` / `--screenshot` / `--gif`）**: `USAKAME_SAVE_DIR` 未指定時は `uk check` と同様にインメモリ動作となり、OS 標準ディレクトリへの書き込みは行いません（永続化したい場合は `USAKAME_SAVE_DIR` を指定してください）。
 
 ### 2.9 オフスクリーン描画サーフェス・破壊可能地形 API（`Surface`）
 
@@ -509,7 +540,7 @@ $SPRITES = [
   * ランタイムでは `map_use(:stage1)` で操作対象を切り替えたり、`map(:bg_layer)` でカレントマップを切り替えずに重ね描きしたりできます。
 * **`@OBJECTS [:name]` のマップ紐付け**:
   * `@OBJECTS`（名前省略）は直前に宣言された `@MAP` のマップ名（未宣言なら `:default`）に紐付きます。`@OBJECTS :stage1` のようにマップ名を明示することも可能です。
-  * ランタイムでは `map_objects(filter_type = nil, name = nil)`（エイリアス `objects`）で取得できます。
+  * ランタイムでは `map_objects(filter_type = nil, name = nil)`（エイリアス `objects`）で取得でき、各要素は `{type: :enemy, x: 64, y: 80, ...}` のように `:type` が **`Symbol`** の Hash として返ります。
 
 * **1文字エイリアス（凡例）宣言**:
   * `@MAP` セクション冒頭に `<1文字> = <スプライト名または整数ID>`（例: `W = :wall`、`$ = :coin`、`C = :chest`）の形式で凡例を宣言できます（`W=:wall` や `W: :wall` も可、1行に複数宣言も対応）。
@@ -594,7 +625,9 @@ WWWWWW
     * `vol:` 音量（`0.0..=1.0`）、`slide:` 周波数変化量 (Hz)
   * **MML 風記法**: `wave=pulse speed=2 c3 e3 g3 c4:fade` 等も引き続き利用可能です。
 * **`@MUSIC <id_or_symbol>`**: 整数 ID（`@MUSIC 0`）またはシンボル名（`@MUSIC :boss_theme`）でマルチトラック BGM（`ch0`..`ch3`）や SFX パターン行を定義できます。
-* `uk check` 実行時は、`@SFX` / `@MUSIC` の構文エラーおよびコード内の未定義シンボル・ID 呼び出し（`sfx(:typo)` 等）が静的に検証されます。
+* `uk check` 実行時は、`@SFX` / `@MUSIC` の構文エラーおよびコード内の未定義シンボル・ID 呼び出し（`sfx(:typo)` 等）が静的に検証されるほか、以下の診断警告（`[WARNING]`）が標準エラーに出力されます（`--strict` 指定時は警告が 1 件でもあれば終了コード `1` で失敗扱いになります）。
+  * **テキストはみ出し検知**: `camera(0, 0)` 時（HUD 等）や `clip` 指定時の `print_text` が画面領域または `clip` 矩形からはみ出した場合、文字列・座標・超過 px 数を警告します（重複警告は抑制）。
+  * **未使用リソース検知**: `@SPRITE :name`（名前付きスプライト）や `@OBJECTS` 内のオブジェクト種別が、`@MAP` エイリアス・スクリプト内のシンボル参照・実行時描画／参照のどれからも使われていない場合に警告します。
 * **アセット確認・ホットリロード付きライブプレビュー CLI（`uk preview [spr|sfx|map] [script.rb]` / `uk spr` / `uk sfx` / `uk map`）**:
   * **モード切り替え規則**:
     * **非対話モード（ウィンドウを開かず即終了）**: `-s` / `-o` / `--output`（パス指定あり・省略とも）、`--wav`（パス指定あり・省略とも）、`--check-only`（`--check`）、または `uk sfx` の `--no-play`（`--headless` / `--silent`）を指定した場合（`uk preview foo.rb -s` のように `<kind>` を省略した場合は `spr` 扱いになります）。
