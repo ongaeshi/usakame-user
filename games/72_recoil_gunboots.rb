@@ -99,6 +99,12 @@ $game_inst = nil
 # --- Verification & Balance Hooks ---
 def uk_verify
   raise "Invalid screen dims" if $cfg[:w] != 320 || $cfg[:h] != 240
+  stone_id = spr_id(:stone)
+  cracked_id = spr_id(:cracked)
+  spike_id = spr_id(:spike)
+  bounce_id = spr_id(:bounce)
+  grounded_types = [:slime, :hopper, :golem, :turret]
+
   $stage_syms.each do |sym|
     sz = map_size(sym)
     raise "Stage #{sym} width != 20 (#{sz[0]})" if sz[0] != 20
@@ -107,7 +113,42 @@ def uk_verify
     raise "Missing :player in #{sym}" if spawns.empty?
     goals = mfind(:goal, sym)
     raise "Missing :goal in #{sym}" if goals.empty?
+
+    # Check static map & object placement invariants
+    map_reset(sym)
+    map_use(sym)
+    objs = map_objects(nil, sym)
+    objs.each do |o|
+      cx = (o[:x] / 16).to_i
+      cy = (o[:y] / 16).to_i
+      t = mget(cx, cy)
+      if t == stone_id || t == cracked_id || t == spike_id
+        raise "#{sym}: #{o[:type]} buried in tile at (#{cx},#{cy})"
+      end
+      if grounded_types.index(o[:type])
+        below = mget(cx, cy + 1)
+        if below != stone_id && below != cracked_id
+          raise "#{sym}: #{o[:type]} floating without floor at (#{cx},#{cy})"
+        end
+      end
+    end
+
+    bounces = mfind(:bounce, sym)
+    bounces.each do |pt|
+      bx = pt[0]
+      by = pt[1]
+      above1 = mget(bx, by - 1)
+      above2 = mget(bx, by - 2)
+      below = mget(bx, by + 1)
+      if above1 == stone_id || above2 == stone_id || above1 == spike_id
+        raise "#{sym}: bounce blocked above at (#{bx},#{by})"
+      end
+      if below == spike_id
+        raise "#{sym}: bounce placed on spike at (#{bx},#{by})"
+      end
+    end
   end
+
   raise "Invalid HP: #{$hp}" if $hp < 0 || $hp > $cfg[:hp_max]
   raise "Invalid shells: #{$shells}" if $shells < 0 || $shells > $cfg[:max_shells]
   raise "Negative score: #{$score}" if $score < 0
@@ -1689,350 +1730,394 @@ G = :goal
 WWWWWWWWWWWWWWWWWWWW
 W..................W
 W..................W
-W......WWWWWW......W
-W..................W
+W.....WWWWWWWW.....W
 W..C............C..W
+W..W...XXXXXX...W..W
+W..W............W..W
+W..WWWW......WWWW..W
+W..................W
+W......W....W......W
+W..C...W....W...C..W
+W..WWWW......WWWW..W
+W..................W
 W....XXX....XXX....W
 W..................W
-W........WWWW......W
-W..WWWW............W
-W............C.....W
+W..W...WWWWWW...W..W
+W..W............W..W
+W..W..C......C..W..W
+W..WWWW......WWWW..W
 W..................W
 W......XXXXXX......W
-W..................W
-W..C..........WWWW.W
-W....WWWW..........W
-W..................W
-W........XXX.......W
-W..C............C..W
-W......WWWWWW......W
-W..................W
-W..WWW........WWW..W
-W.........C........W
 W......XXXXXX......W
-W..................W
-W..C....WWWW.......W
-W............WWWW..W
-W..................W
-W......XXX.........W
-W..WWWW.......C....W
-W..................W
-W..........WWWW....W
-W..C..XXX..........W
-W..................W
-W......WWWWWW......W
+W......XXXXXX......W
 W..C............C..W
+W..WWWW......WWWW..W
 W..................W
-W..^............^..W
+W........WW........W
+W..C.....WW.....C..W
+W..XXXXXX..XXXXXX..W
+W..................W
+W....WWWWWWWWWW....W
+W..................W
+W..W............W..W
+W..W..C......C..W..W
+W..WWWW......WWWW..W
+W..................W
+W......XXXXXX......W
+W......XXXXXX......W
+W..C............C..W
+W..WWWW......WWWW..W
 W........GG........W
 WWWWWWWWWWWWWWWWWWWW
 
 @OBJECTS :stage1
-player 152 32
-slime 136 112
-bat 160 176
-slime 96 224
-bat 192 288
-slime 128 368
-bat 112 432
-slime 176 496
+player 144 32
+slime 112 32
+bat 144 128
+slime 64 160
+bat 224 224
+slime 128 224
+bat 144 304
+slime 64 368
+slime 224 368
+bat 144 464
+slime 208 528
 
 @MAP :stage2
 WWWWWWWWWWWWWWWWWWWW
 W..................W
 W..................W
-W.....WWWWWW.......W
-W............C.....W
-W..XXX.......XXX...W
-W..................W
-W........WWWW......W
-W..C...............W
-W......XXXXXX......W
-W..WWW........B....W
-W..................W
-W..........WWWW....W
-W..C..WWWW.........W
-W..................W
-W......XXX.....C...W
-W..................W
-W..WWWW......WWWW..W
-W........C.........W
-W......XXXXXX......W
+W.......WWWW.......W
 W..C............C..W
-W....WWWW..........W
-W............WWWW..W
-W........B.........W
-W......XXX.........W
-W..C..........C....W
-W....WWWWWW........W
+W..XXXXX....XXXXX..W
+W........WW........W
+W........WW........W
+W..WWW...WW...WWW..W
+W........WW........W
+W..C..B..WW..B..C..W
+W..WWWW..WW..WWWW..W
+W........WW........W
+W....XX..WW..XX....W
+W........WW........W
+W..WWW...WW...WWW..W
+W..C.....WW.....C..W
+W......B.WW.B......W
+W..WWWWW.WW.WWWWW..W
 W..................W
-W..........XXXXXX..W
-W..WWWW............W
-W......C...........W
-W............WWWW..W
-W..XXX.............W
-W......WWWW....C...W
+W....XXXXXXXXXX....W
+W....XXXXXXXXXX....W
+W....XXXXXXXXXX....W
+W..C............C..W
+W..WWWW......WWWW..W
 W..................W
-W..C........XXX....W
 W......WWWWWW......W
+W..C............C..W
 W..B............B..W
-W..^............^..W
+W..WWWW......WWWW..W
+W........WW........W
+W....XX..WW..XX....W
+W........WW........W
+W..WWWW..WW..WWWW..W
+W..C.....WW.....C..W
+W........WW........W
+W..XXXX..WW..XXXX..W
+W..................W
+W....WWWWWWWWWW....W
+W..C............C..W
+W..B............B..W
+W..WWWW......WWWW..W
 W........GG........W
 WWWWWWWWWWWWWWWWWWWW
 
 @OBJECTS :stage2
-player 152 32
-slime 128 112
-bat 176 176
-hopper 64 208
-slime 192 272
-bat 128 352
-hopper 208 400
-slime 96 464
-bat 160 528
+player 144 32
+slime 128 32
+hopper 224 160
+bat 80 192
+slime 64 272
+hopper 224 272
+bat 144 400
+slime 128 400
+hopper 80 512
+bat 224 544
+slime 144 592
 
 @MAP :stage3
 WWWWWWWWWWWWWWWWWWWW
 W..................W
 W..................W
-W....WWWWWW........W
-W.............C....W
-W..XXX......XXX....W
-W..................W
-W........WWWW......W
-W..C..B............W
-W......XXXXXX......W
-W..................W
-W..WWWW......WWWW..W
-W........C.........W
-W......XXX.........W
-W..................W
-W..C.......WWWW....W
-W....WWWW..........W
-W............C.....W
-W......XXXXXX......W
-W..WWW........WWW..W
-W..................W
-W........B.........W
-W..C...XXX.....C...W
-W..................W
+W....WWWWWWWWWW....W
+W....W........W....W
+W..C.W..XXXX..W.C..W
+W....W........W....W
 W....WWWW..WWWW....W
-W........C.........W
-W......XXXXXX......W
-W..................W
-W..WWWW........C...W
-W..........WWWW....W
-W....XXX...........W
-W........WWWW......W
-W..C............C..W
-W......XXXXXX......W
 W..................W
 W..WWWW......WWWW..W
-W........C.........W
-W......XXX.........W
-W..^............^..W
-W....WWWWWW........W
-W..^............^..W
+W..W............W..W
+W..W.C.XXXXXX.C.W..W
+W..W............W..W
+W..WWWW..WW..WWWW..W
+W........WW........W
+W....WWWWWWWWWW....W
+W....W........W....W
+W..C.W........W.C..W
+W....W.XXXXXX.W....W
+W....W.XXXXXX.W....W
+W....WWWW..WWWW....W
+W..................W
+W..WWWW......WWWW..W
+W..WWWW......WWWW..W
+W..................W
+WXXXXXXXXXXXXXXXXXXW
+WXXXCXXXXXXXXCXXXXXW
+WXXXXXXXXXXXXXXXXXXW
+WXXXXXXXXXXXXXXXXXXW
+W..................W
+W....WWWWWWWWWW....W
+W....W........W....W
+W..C.W........W.C..W
+W....W..XXXX..W....W
+W....WWWW..WWWW....W
+W..................W
+W..WWWW......WWWW..W
+W..W............W..W
+W..W.C........C.W..W
+W..WWWW......WWWW..W
+W......XXXXXX......W
+W......XXXXXX......W
+W..C............C..W
+W..WWWW......WWWW..W
 W........GG........W
 WWWWWWWWWWWWWWWWWWWW
 
 @OBJECTS :stage3
-player 152 32
-golem 128 112
-bat 176 176
-turret 64 240
-slime 192 272
-golem 112 368
-hopper 192 432
-turret 240 480
-bat 128 544
-golem 160 608
+player 144 32
+golem 112 32
+bat 144 128
+turret 48 128
+golem 224 192
+slime 128 224
+hopper 176 272
+turret 256 336
+golem 80 384
+bat 144 464
+golem 224 560
+slime 64 608
 
 @MAP :stage4
 WWWWWWWWWWWWWWWWWWWW
 W..................W
 W..................W
-W....WWWWW.........W
-W.............C....W
-W..XXX......XXX....W
-W..................W
-W........WWWW......W
-W..C..B............W
-W......XXXXXX......W
-W..................W
-W..WWWW......WWWW..W
-W........C.........W
-W......XXX.........W
-W..................W
-W..C.......WWWW....W
-W....WWWW..........W
+W..WWWWWW..........W
+W......C...........W
+W....WWWWWW........W
+W..........C.......W
+W......WWWWWW......W
 W............C.....W
-W......XXXXXX......W
-W..WWW........WWW..W
-W..................W
-W........B.........W
-W..C...XXX.....C...W
-W..................W
-W....WWWW..WWWW....W
-W........C.........W
-W......XXXXXX......W
-W..................W
-W..WWWW........C...W
-W..........WWWW....W
-W....XXX...........W
+W..^^....WWWWWW....W
+W..WWWW............W
+W..........C.......W
+W............WWWW..W
 W........WWWW......W
-W..C............C..W
-W......XXXXXX......W
+W......C...........W
+W....WWWW..........W
+W..C............^^.W
+W..WWWW......WWWWW.W
 W..................W
-W..^............^..W
+W.....XXXXXXXX.....W
+W.....XXXXXXXX.....W
+W.....XXXXXXXX.....W
+W..C............C..W
 W..WWWW......WWWW..W
-W........C.........W
-W......XXX.........W
-W..^............^..W
-W....WWWWW.........W
-W..^............^..W
+W..................W
+W..WWWWWW..........W
+W..^^....C.........W
+W....WWWWWW........W
+W..........C.......W
+W......WWWWWW......W
+W............C..^^.W
+W........WWWWWWWWW.W
+W..................W
+W....XXXXXXXXXX....W
+W....XXXXXXXXXX....W
+W....XXXXXXXXXX....W
+W..C............C..W
+W..WWWW......WWWW..W
+W..................W
+W......WWWWWW......W
+W..C............C..W
+W..WWWW......WWWW..W
+W..................W
+W....XXX....XXX....W
+W..C............C..W
+W..WWWW......WWWW..W
 W........GG........W
 WWWWWWWWWWWWWWWWWWWW
 
 @OBJECTS :stage4
-player 152 32
-slime 128 112
-golem 176 176
-turret 64 240
+player 48 32
+slime 80 32
+hopper 112 64
+golem 144 96
+bat 208 128
+turret 240 176
+slime 176 192
+hopper 96 224
 bat 144 288
-hopper 192 368
-golem 96 432
-turret 240 480
-bat 128 544
-hopper 176 592
-slime 112 640
+golem 224 352
+hopper 80 384
+turret 112 416
+golem 144 448
+bat 144 512
+slime 64 576
+hopper 224 640
 
 @MAP :stage5
 WWWWWWWWWWWWWWWWWWWW
 W..................W
 W..................W
-W...WWWWW..........W
-W............C.....W
-W..XXX.....XXX.....W
-W..................W
-W........WWWW......W
-W..C..B............W
-W......XXXXXX......W
+W.....WWWWWWWW.....W
+W..C............C..W
+W..WWWW......WWWW..W
 W..................W
 W..WWWW......WWWW..W
-W........C.........W
-W......XXX.........W
-W..................W
-W..C.......WWWW....W
-W....WWWW..........W
-W............C.....W
-W......XXXXXX......W
-W..WWW........WWW..W
-W..................W
-W........B.........W
-W..C...XXX.....C...W
-W..................W
-W....WWWW..WWWW....W
-W........C.........W
-W......XXXXXX......W
-W..................W
-W..WWWW........C...W
-W..........WWWW....W
-W....XXX...........W
-W........WWWW......W
 W..C............C..W
 W......XXXXXX......W
+W......XXXXXX......W
 W..................W
-W..^............^..W
 W..WWWW......WWWW..W
-W........C.........W
-W......XXX.........W
-W..^............^..W
-W....WWWWW.........W
-W........C.........W
+W..................W
+W..C............C..W
+W..WWWW......WWWW..W
+W........B.........W
+W......XXXXXX......W
+W......XXXXXX......W
+W......XXXXXX......W
+W..................W
+W..WWWW......WWWW..W
+W..C............C..W
+W..WWWW......WWWW..W
+W..................W
+W....XXXXXXXXXX....W
+W....XXXXXXXXXX....W
+W....XXXXXXXXXX....W
+W..C............C..W
+W..WWWW......WWWW..W
+W..................W
+W..WWWW......WWWW..W
+W........B.........W
+W......WWWWWW......W
+W..C............C..W
+W..WWWW......WWWW..W
+W..................W
+W..WWWW......WWWW..W
+W......XXXXXX......W
+W......XXXXXX......W
+W......XXXXXX......W
+W..C............C..W
+W..WWWW......WWWW..W
+W..................W
+W....WWWWWWWWWW....W
+W..C............C..W
 W..B............B..W
-W..^............^..W
+W..WWWW......WWWW..W
 W........GG........W
 WWWWWWWWWWWWWWWWWWWW
 
 @OBJECTS :stage5
-player 152 32
-golem 128 112
-turret 240 176
-bat 144 224
-hopper 96 272
-golem 176 368
-turret 64 416
-bat 160 464
-hopper 192 544
-golem 112 608
-turret 240 656
-bat 128 688
+player 144 32
+golem 112 32
+turret 48 64
+turret 256 64
+bat 144 128
+turret 48 176
+hopper 240 176
+golem 64 224
+turret 240 224
+bat 144 320
+turret 64 320
+hopper 224 352
+turret 48 448
+golem 240 448
+bat 144 496
+turret 64 544
+hopper 240 576
+golem 144 688
 
 @MAP :stage6
 WWWWWWWWWWWWWWWWWWWW
 W..................W
 W..................W
-W...WWWW...........W
-W...........C......W
-W..XXX.....XXX.....W
-W..................W
-W........WWWW......W
-W..C..B............W
-W......XXXXXX......W
+W....WWWWWWWWWW....W
+W....W........W....W
+W..C.W..XXXX..W.C..W
+W....WWWW..WWWW....W
 W..................W
 W..WWWW......WWWW..W
-W........C.........W
-W......XXX.........W
+W..........C.......W
+W......WWWWWW......W
+W..C...............W
+W..WWWWWW..........W
+W..........C.......W
+W......WWWWWW......W
+W............C..^^.W
+W........WWWWWWWWW.W
 W..................W
-W..C.......WWWW....W
-W....WWWW..........W
-W............C.....W
-W......XXXXXX......W
-W..WWW........WWW..W
+W....XXXXXXXXXX....W
+W....XXXXXXXXXX....W
+W....XXXXXXXXXX....W
+W....XXXXXXXXXX....W
+W..C............C..W
+W..WWWW......WWWW..W
 W..................W
+W..WWWW......WWWW..W
 W........B.........W
-W..C...XXX.....C...W
+W......WWWWWW......W
+W..C............C..W
+W..WWWW......WWWW..W
 W..................W
-W....WWWW..WWWW....W
-W........C.........W
-W......XXXXXX......W
+W....XXXXXXXXXX....W
+W....XXXXXXXXXX....W
+W....XXXXXXXXXX....W
+W..C............C..W
+W..WWWW......WWWW..W
 W..................W
-W..WWWW........C...W
-W..........WWWW....W
-W....XXX...........W
-W........WWWW......W
+W..WWWW......WWWW..W
 W..C............C..W
 W......XXXXXX......W
+W......XXXXXX......W
+W......XXXXXX......W
 W..................W
-W..^............^..W
 W..WWWW......WWWW..W
-W........C.........W
-W......XXX.........W
-W..^............^..W
-W....WWWW..........W
-W........C.........W
-W..B............B..W
-W..^............^..W
-W......XXXX........W
-W..^............^..W
+W..C............C..W
+W......B....B......W
+W..WWWW......WWWW..W
+W......XXXXXX......W
+W..C............C..W
+W..WWWW......WWWW..W
 W........GG........W
 WWWWWWWWWWWWWWWWWWWW
 
 @OBJECTS :stage6
-player 152 32
-bat 128 112
-turret 240 176
-golem 144 240
-hopper 96 288
-bat 176 352
-turret 64 416
-golem 128 464
-hopper 192 544
-bat 144 592
-turret 240 640
-golem 112 688
-hopper 160 720
+player 144 32
+golem 112 32
+turret 48 112
+hopper 240 112
+golem 144 144
+bat 96 176
+turret 160 208
+bat 144 272
+golem 64 352
+turret 240 352
+hopper 64 384
+turret 240 384
+bat 144 480
+turret 64 544
+hopper 240 544
+golem 64 576
+turret 240 576
+hopper 80 672
+golem 224 672
 
 @SFX :jump
 wave:pulse freq:320->680 dur:0.12 env:punch vol:0.65
