@@ -1,15 +1,18 @@
 # Usakame Games Collection
 
-ゲームエンジン **[Usakame](https://github.com/ongaeshi/usakame) (`uk`)** で構築された、1ファイル完結のゲーム＆ビジュアルトイコレクションです（Phase 1〜4 の全60タイトル＋Ver.2 リメイク2本、計62本）。
+ゲームエンジン **[Usakame](https://github.com/ongaeshi/usakame) (`uk`)** で構築された、1ファイル完結のゲーム＆ビジュアルトイコレクションです（Phase 1〜6 の全74タイトル＋Ver.2 リメイク2本、計76本）。
 
 ## ドキュメント・ショーケース
 
-* **[ゲームショーケース (docs/games_showcase.md)](docs/games_showcase.md)**: 全60タイトル＋Ver.2 2本の遊びどころ・技術的工夫点・スクリーンショットまとめ
+* **[ゲームショーケース (docs/games_showcase.md)](docs/games_showcase.md)**: 全74タイトル＋Ver.2 2本の遊びどころ・技術的工夫点・スクリーンショットまとめ
 * **エンジンフィードバック（全バージョン）**:
   * [Phase 1 (No.01–30)](docs/engine_feedback.md)
   * [Phase 2 (No.31–40)](docs/engine_feedback_phase2.md)
   * [Phase 3 (No.41–50)](docs/engine_feedback_phase3.md)
   * [Phase 4 (No.51–60)](docs/engine_feedback_phase4.md)
+  * [Phase 5 (No.61–70)](docs/engine_feedback_phase5.md)
+  * [Phase 5.5 (AI自律調整ループ基盤)](docs/engine_feedback_phase5_5.md)
+  * [Phase 6 (No.71–74 自律反復チューニング編)](docs/engine_feedback_phase6.md)
 
 ## 実行方法
 
@@ -27,8 +30,8 @@ pwsh -NoProfile -File scripts/verify_game.ps1 games/01_grapple_ascent.rb
 
 ## ディレクトリ構成
 
-* `games/`: 62本のゲーム本体（No.01〜60＋Ver.2 2本、各1ファイル完結）
-* `ROADMAP.md`: 全60本の企画リスト・進捗・設計メモ・コミット記録
+* `games/`: 76本のゲーム本体（No.01〜74＋Ver.2 2本、各1ファイル完結）
+* `ROADMAP.md`: 全74本の企画リスト・進捗・設計メモ・コミット記録
 * `refs/`: 参考実装（`boss_rush.rb`, `diorama.rb`, `orb_breaker.rb`, `chrono_duel.rb` 等）
 * `docs/`: Usakame API 仕様書・mrubyedge リファレンス・ショーケース・エンジンフィードバック集
 * `scripts/verify_game.py`: 自動検証スクリプト本体（`scripts/verify_game.ps1` は互換ラッパー）
