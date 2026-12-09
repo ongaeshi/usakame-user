@@ -409,22 +409,22 @@
 ## Phase6 (71-74) 2026-12-09 — 自律反復チューニング ＆ リモート検収編
 
 ### 71. RECALL CHAKRAM (`games/71_recall_chakram.rb`)
-![71_recall_chakram](../images/71_recall_chakram.png)
+![71_recall_chakram](../images/71_recall_chakram.gif)
 - **おすすめポイント**: 巨大なチャクラム刃を投げてホールド展開し、ボタンを離した瞬間の高速引き戻し軌道で敵群を一網打尽にする1画面ハイテンポ剣戟アリーナ。さらに引き戻し直後の「ずらし押し（7F猶予）」で刃の位置へ瞬間ブリンク斬撃を叩き込める。
 - **工夫点（自律チューニング＆サウンド設計）**: `bot=idle` / `bot=mash` / `bot=human`（反応遅延・見落とし付き）の20シード統計アブレーションにより「手元連打（Mash）ではロックアウトと低倍率で伸びず、敵の背後へ投げて引き戻す立ち回りが圧倒的に上回る」リスク＆リターンを調整。`:gpu` サーフェスの永続斬撃痕デカール＆`blend(:add)` 発光、スパニッシュ・フリジアン4ch BGM（`T154` `saw`+`pulse12`）、タイトル画面タップ `[ AUTO DEMO ]` 観戦対応。
 
 ### 72. RECOIL GUNBOOTS (`games/72_recoil_gunboots.rb`)
-![72_recoil_gunboots](../images/72_recoil_gunboots.png)
+![72_recoil_gunboots](../images/72_recoil_gunboots.gif)
 - **おすすめポイント**: 下撃ちショットガンの反動で空を飛び、敵を踏みつけて弾薬を即座にリロードしながら迫り来る瘴気を振り切って縦穴遺跡を駆け上がるガンブーツ・プラットフォーマー（全6ステージ）。
 - **工夫点（自律チューニング＆レベルデザイン検証）**: `def uk_verify` に「オブジェクト埋没禁止・地上敵の接地厳守・トゲ上のバネ禁止＆上方空間確保」を実装して全6面の構造破綻を機械排除。面ごとの地形モチーフ・起承転結（Stage 3の全幅4層破壊地層など）と `stage=1..6` 個別シード計測による滑らかな難易度曲線、`--strip` で追い込んだコヨーテタイム(6F)・先行入力(7F)・ヒットストップ、ブレイクビーツ風ロック4ch BGM（`T148` `pulse`+`phaser`）。
 
 ### 73. MAGNET CLOCKWORK (`games/73_magnet_clockwork.rb`)
-![73_magnet_clockwork](../images/73_magnet_clockwork.png)
+![73_magnet_clockwork](../images/73_magnet_clockwork.gif)
 - **おすすめポイント**: N極／S極の磁力パルスで鉄箱と極性付きの自動人形を引き寄せ・弾き飛ばし、トゲ穴への橋渡しや感圧ゲート解錠を連鎖させる磁力からくりタクティクスパズル（全10面キャンペーン＋自動生成「RANDOM 5」モード＋Undo搭載）。
 - **工夫点（`uk_verify` ソルバー保証＆タップ完全操作）**: ゲーム本体のシミュレーション関数を共有する最短手数BFSソルバーを `def uk_verify` に組み込み、全10面が規定Par手数以内で確実に解け、かつ極端な短手数の抜け道がないことを `uk check` 時に毎回機械保証（自動生成の `RANDOM 5` モードもBFS検証を通過した良問のみ出題）。マウス／iPhoneタップ（`:mouse_l`）だけで移動・磁力パルス・Undo・DEMO観戦が完結、6/8拍子トイボックス・ハープシコード4ch BGM（`T126` `pulse12`+`organ`）。
 
 ### 74. STAR DIVER DX (`games/74_star_diver_dx.rb`)
-![74_star_diver_dx](../images/74_star_diver_dx.png)
+![74_star_diver_dx](../images/74_star_diver_dx.gif)
 - **おすすめポイント**: 06作目の自律チューニング全面進化版。敵弾にギリギリまで踏み込む「グレイズ（かすり）倍率＆オーバードライブ」と3択ビルド強化を駆使し、都市から電脳コアまで連続変化する5ゾーンと弾幕ボスに挑む縦スクロールSTG。
 - **工夫点（過去作の自律チューニング進化＆動的BGM）**: `build=` 引数フックと `bot=human` 20シード統計を用いて各アップグレード系統（拡散・速射・ドローン・高火力・グレイズ特化）の到達ゾーン・スコア期待値を均等化し、ウェーブ間の空白時間（Idle率）を徹底排除。16-bit `@PALETTE` ドット絵＋`blend(:add)` レーザー発光、道中（`T160`）⇔ボス戦（`T174`）の4chシンセBGM動的切替、タップ `[ AUTO DEMO ]` 観戦対応。
 

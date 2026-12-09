@@ -417,10 +417,10 @@ Phase 6 では従来の「10本一括・無停止コミット」から切り替�
    - （`@MAP` 使用時）`uk map games/<file>.rb -s tmp/map.png`
    - `uk run games/<file>.rb -s tmp/preview.png -f 60`（タイトル画面＆`[AUTO DEMO]` ボタン表示確認）
    - `uk run games/<file>.rb scene=play bot=human --strip tmp/strip.png --frames 30..210 --step 15`（`read_file` で動き・軌道・ヒットストップ・UI被りを目視検査し、問題があれば修正して再撮影）
-   - `uk run games/<file>.rb scene=play bot=human -s images/<file>.png -f 180`（ギャラリー用スクリーンショット保存）
-   - `uk run games/<file>.rb scene=play bot=human --gif tmp/<file>_play.gif -f 240 --start-frame 30`（リモート確認用4秒プレイGIF生成）
+   - `uk run games/<file>.rb scene=play bot=human -s images/<file>.png -f 180`（静止画サムネイル保存）
+   - `uk run games/<file>.rb scene=play bot=human --gif images/<file>.gif -f 180 --start-frame 60`（ショーケース＆リモート検収用プレイGIF保存）
 4. **リモート検収 Artifact の作成とユーザー確認待ち**:
-   - 生成した `tmp/<file>_play.gif`・`tmp/strip.png`・`tmp/preview.png` を Artifact ディレクトリへコピーして Markdown Artifact に埋め込み、以下を簡潔にまとめた検収レポートを提示して停止すること：
+   - 生成した `images/<file>.gif`・`tmp/strip.png`・`tmp/preview.png` を Artifact ディレクトリへコピーして Markdown Artifact に埋め込み、以下を簡潔にまとめた検収レポートを提示して停止すること：
      1. 比較した3案と採用メカニクス・排除した退屈な最適解
      2. アブレーション調整の推移（Before → After で何を変え、数値がどう改善したか）
      3. 最終20シード統計表（`idle` vs `mash` vs `human` の mean / min / max / median）
@@ -448,7 +448,7 @@ Phase 6 では従来の「10本一括・無停止コミット」から切り替�
 - **③ 全4本（No.71〜74）のコミット完了後、ショーケース＆Phase 6フィードバックをまとめる仕上げ用**:
   ```markdown
   Phase 6 の全4本（No.71〜74）が完成したので、仕上げとして以下を実行・コミットしてください（`git add` と `git commit` は単独コマンドで実行）：
-  1. `docs/games_showcase.md` の末尾に `## Phase6 (71-74) 2026-12-09` を追記し、No.71〜74 の画像リンク（`../images/<file>.png`）、おすすめポイント、自律チューニング＆サウンド設計の工夫点をまとめる。
+  1. `docs/games_showcase.md` の末尾に `## Phase6 (71-74) 2026-12-09` を追記し、No.71〜74 のプレイGIFリンク（`../images/<file>.gif`）、おすすめポイント、自律チューニング＆サウンド設計の工夫点をまとめる。
   2. `docs/engine_feedback_phase6.md` を新規作成し、自律3フェーズ開発（`--seeds`/`--no-draw`/`--stats`/`uk_verify`/`check_balance`/`--strict`/`--strip`/ボット調整）の実戦での効果・新たに気づいた課題・今後の改善要望（`uk browser` でのスマホ確認向けバーチャルパッドオーバーレイ表示やリモート試聴支援などを含む）を整理する。
   ```
 
