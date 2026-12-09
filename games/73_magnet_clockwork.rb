@@ -9,7 +9,9 @@ config(
 # --- CLI Test & Debug Hooks ---
 $scene_arg = arg(:scene, :title)
 $stage_arg = arg(:stage, 1)
-$bot_mode  = arg(:bot, :none)     # :none | :idle | :mash | :human
+$mode_arg  = arg(:mode, :campaign) # :campaign | :random
+$seed_arg  = arg(:seed, 0)
+$bot_mode  = arg(:bot, :none)      # :none | :idle | :mash | :human
 $god_mode  = arg(:god, false)
 
 # --- Shallow Config Tables ---
@@ -43,6 +45,14 @@ $stages = [
   { map: :stage08, name: "8. CLOCKWORK CROSS",  par: 10, min_par: 6 },
   { map: :stage09, name: "9. POLARITY DANCE",   par: 11, min_par: 7 },
   { map: :stage10, name: "10. GRAND CHRONO",    par: 14, min_par: 8 }
+]
+
+$random_specs = [
+  { name: "RND 1/5 POLAR",  w: 6, h: 4, walls: 1, pits: 0, gate: false, crates: 1, autos: 1, min_par: 3, max_par: 7,  fallback: :stage01 },
+  { name: "RND 2/5 BRIDGE", w: 7, h: 4, walls: 1, pits: 1, gate: false, crates: 2, autos: 1, min_par: 4, max_par: 8,  fallback: :stage02 },
+  { name: "RND 3/5 GATE",   w: 7, h: 4, walls: 1, pits: 0, gate: true,  crates: 2, autos: 1, min_par: 5, max_par: 10, fallback: :stage04 },
+  { name: "RND 4/5 COMBO",  w: 8, h: 4, walls: 1, pits: 1, gate: true,  crates: 2, autos: 1, min_par: 6, max_par: 11, fallback: :stage07 },
+  { name: "RND 5/5 TWIN",   w: 8, h: 4, walls: 1, pits: 1, gate: false, crates: 2, autos: 2, min_par: 7, max_par: 14, fallback: :stage06 }
 ]
 
 # --- Global Runtime State (for uk_verify / check_balance) ---
@@ -348,8 +358,7 @@ def state_key(state)
   k
 end
 
-def solve_stage_bfs(map_sym, limit)
-  static = load_stage_static(map_sym)
+def solve_static_bfs(static, limit)
   init = static[:init_state]
   return [0, []] if state_solved?(static, init)
 
@@ -400,6 +409,213 @@ def solve_stage_bfs(map_sym, limit)
   [nil, nil]
 end
 
+def solve_stage_bfs(map_sym, limit)
+  static = load_stage_static(map_sym)
+  solve_static_bfs(static, limit)
+end
+
+# --- Deterministic LCG & Procedural Puzzle Generator ---
+def lcg_next(state)
+  (state * 1103515245 + 12345) & 0x7fffffff
+end
+
+def generate_random_stage(q_idx, base_seed)
+  spec = $random_specs[q_idx]
+  mw = $cfg[:mw]
+  mh = $cfg[:mh]
+  pw = spec[:w]
+  ph = spec[:h]
+  x0 = (mw - pw) / 2
+  y0 = (mh - ph) / 2
+  x1 = x0 + pw - 1
+  y1 = y0 + ph - 1
+
+  rng = (base_seed * 131 + q_idx * 37 + 7) & 0x7fffffff
+  rng = 1 if rng == 0
+
+  attempt = 0
+  while attempt < 40
+    walls = {}
+    pits = {}
+    goals = []
+    plates = []
+    gates = {}
+    crates = []
+    autos = []
+
+    # Outer walls outside play box
+    y = 0
+    while y < mh
+      x = 0
+      while x < mw
+        if x < x0 || x > x1 || y < y0 || y > y1
+          walls[pack_pos(x, y)] = true
+        end
+        x += 1
+      end
+      y += 1
+    end
+
+    # Optional gate divider at x1 - 1
+    div_x = x1 - 1
+    if spec[:gate]
+      rng = lcg_next(rng)
+      gate_y = y0 + 1 + ((rng >> 16) % (ph - 2))
+      y = y0
+      while y <= y1
+        p = pack_pos(div_x, y)
+        if y == gate_y
+          gates[p] = true
+        else
+          walls[p] = true
+        end
+        y += 1
+      end
+    end
+
+    # Place goals on right side (x1)
+    right_ys = []
+    y = y0
+    while y <= y1
+      right_ys << y
+      y += 1
+    end
+    # Shuffle right_ys
+    i = right_ys.size - 1
+    while i > 0
+      rng = lcg_next(rng)
+      j = (rng >> 16) % (i + 1)
+      tmp = right_ys[i]
+      right_ys[i] = right_ys[j]
+      right_ys[j] = tmp
+      i -= 1
+    end
+    gi = 0
+    while gi < spec[:autos]
+      goals << pack_pos(x1, right_ys[gi])
+      gi += 1
+    end
+
+    # Collect left-side candidate cells (x0 .. div_x - 1, or x1 - 1 if no gate)
+    left_max_x = spec[:gate] ? (div_x - 1) : (x1 - 1)
+    cells = []
+    y = y0
+    while y <= y1
+      x = x0
+      while x <= left_max_x
+        cells << pack_pos(x, y)
+        x += 1
+      end
+      y += 1
+    end
+    # Shuffle cells
+    i = cells.size - 1
+    while i > 0
+      rng = lcg_next(rng)
+      j = (rng >> 16) % (i + 1)
+      tmp = cells[i]
+      cells[i] = cells[j]
+      cells[j] = tmp
+      i -= 1
+    end
+
+    ci = 0
+    # Place pits (in middle columns so bridge matters)
+    pi = 0
+    while pi < spec[:pits] && ci < cells.size
+      # Pick a cell not on x0
+      picked = false
+      while ci < cells.size
+        cp = cells[ci]
+        ci += 1
+        cx = unpack_x(cp)
+        if cx >= x0 + 2 && cx <= left_max_x
+          pits[cp] = true
+          picked = true
+          break
+        end
+      end
+      pi += 1
+    end
+
+    # Place plate if gate
+    if spec[:gate] && ci < cells.size
+      plates << cells[ci]
+      ci += 1
+    end
+
+    # Place inner walls
+    wi = 0
+    while wi < spec[:walls] && ci < cells.size
+      walls[cells[ci]] = true
+      ci += 1
+      wi += 1
+    end
+
+    # Place crates
+    ki = 0
+    while ki < spec[:crates] && ci < cells.size
+      crates << cells[ci]
+      ci += 1
+      ki += 1
+    end
+
+    # Place automata
+    ai = 0
+    while ai < spec[:autos] && ci < cells.size
+      autos << cells[ci]
+      ci += 1
+      ai += 1
+    end
+
+    # Place player spawn
+    sp = ci < cells.size ? cells[ci] : pack_pos(x0, y0)
+    crates.sort!
+    autos.sort!
+    goals.sort!
+    plates.sort!
+
+    static = {
+      mw: mw,
+      mh: mh,
+      walls: walls,
+      pits: pits,
+      goals: goals,
+      plates: plates,
+      gates: gates,
+      init_state: {
+        px: unpack_x(sp),
+        py: unpack_y(sp),
+        crates: crates,
+        autos: autos,
+        bridges: []
+      }
+    }
+
+    res = solve_static_bfs(static, 2200)
+    mv = res[0]
+    if mv && mv >= spec[:min_par] && mv <= spec[:max_par]
+      return {
+        static: static,
+        plan: res[1],
+        par: mv + 1,
+        name: spec[:name]
+      }
+    end
+    attempt += 1
+  end
+
+  # Safe fallback to guaranteed solvable stage
+  fb_static = load_stage_static(spec[:fallback])
+  fb_res = solve_static_bfs(fb_static, $cfg[:bfs_limit])
+  {
+    static: fb_static,
+    plan: fb_res[1] || [],
+    par: (fb_res[0] || 5) + 1,
+    name: spec[:name]
+  }
+end
+
 # --- Verification & Balance Hooks ---
 def uk_verify
   raise "Invalid stage list" if $stages.empty?
@@ -420,6 +636,16 @@ def uk_verify
       raise "#{st_info[:map]}: shortcut detected! min_moves=#{min_moves} < min_par=#{st_info[:min_par]}"
     end
     si += 1
+  end
+
+  # Verify procedural RANDOM 5 generator on representative seed
+  qi = 0
+  while qi < $random_specs.size
+    gen = generate_random_stage(qi, 42)
+    raise "random Q#{qi + 1}: missing static" unless gen && gen[:static]
+    res_q = solve_static_bfs(gen[:static], $cfg[:bfs_limit])
+    raise "random Q#{qi + 1}: unsolvable!" unless res_q[0]
+    qi += 1
   end
 
   # Restore current runtime map if in play
@@ -459,30 +685,40 @@ class TitleScene
   def update
     @tick += 1
     if $scene_arg == :play
-      start_play($bot_mode)
+      start_play($bot_mode, $mode_arg)
       return
     end
 
-    if btnp(:up) || btnp(:down)
-      @cursor = 1 - @cursor
+    if btnp(:up)
+      @cursor = (@cursor + 2) % 3
+      sfx(:select)
+    elsif btnp(:down)
+      @cursor = (@cursor + 1) % 3
       sfx(:select)
     end
 
     mx = mouse_x
     my = mouse_y
-    if mx >= 88 && mx <= 232
-      if my >= 150 && my <= 172
+    if mx >= 82 && mx <= 238
+      if my >= 134 && my <= 154
         @cursor = 0
         if btnp(:mouse_l)
           sfx(:confirm)
-          start_play(:none)
+          start_play(:none, :campaign)
           return
         end
-      elsif my >= 178 && my <= 200
+      elsif my >= 158 && my <= 178
         @cursor = 1
         if btnp(:mouse_l)
           sfx(:confirm)
-          start_play(:human)
+          start_play(:none, :random)
+          return
+        end
+      elsif my >= 182 && my <= 202
+        @cursor = 2
+        if btnp(:mouse_l)
+          sfx(:confirm)
+          start_play(:human, $mode_arg)
           return
         end
       end
@@ -490,15 +726,22 @@ class TitleScene
 
     if btnp(1) || btnp(2)
       sfx(:confirm)
-      mode = @cursor == 0 ? :none : :human
-      start_play(mode)
+      if @cursor == 0
+        start_play(:none, :campaign)
+      elsif @cursor == 1
+        start_play(:none, :random)
+      else
+        start_play(:human, $mode_arg)
+      end
     end
   end
 
-  def start_play(mode)
-    $bot_mode = mode
-    idx = clamp_val($stage_arg - 1, 0, $stages.size - 1)
-    run ClockworkScene.new(idx)
+  def start_play(bot_mode, game_mode = :campaign)
+    $bot_mode = bot_mode
+    rseed = $seed_arg > 0 ? $seed_arg : (1 + rand(9999))
+    total = game_mode == :random ? $random_specs.size : $stages.size
+    idx = clamp_val($stage_arg - 1, 0, total - 1)
+    run ClockworkScene.new(idx, game_mode, rseed)
   end
 
   def draw
@@ -514,30 +757,36 @@ class TitleScene
     # Animated sprites
     bob = (sin(@tick * 0.08) * 2).to_i
     f = (@tick / 14) % 2
-    spr(spr_id(:tinker, f), 72, 114 + bob, false, nil, 0.0, 2.0)
-    spr(spr_id(:crate, 0), 144, 118, false, nil, 0.0, 2.0)
-    spr(spr_id(:automaton, f), 216, 114 - bob, true, nil, 0.0, 2.0)
+    spr(spr_id(:tinker, f), 72, 104 + bob, false, nil, 0.0, 1.5)
+    spr(spr_id(:crate, 0), 148, 106, false, nil, 0.0, 1.5)
+    spr(spr_id(:automaton, f), 220, 104 - bob, true, nil, 0.0, 1.5)
 
-    print_text("MAGNET CLOCKWORK", 160, 24, 10, 16, 1.0, :center, 1, 0)
-    print_text("N/S POLARITY TACTICS", 160, 46, 12, 8, 1.0, :center, 0)
+    print_text("MAGNET CLOCKWORK", 160, 20, 10, 16, 1.0, :center, 1, 0)
+    print_text("N/S POLARITY TACTICS", 160, 42, 12, 8, 1.0, :center, 0)
 
-    rectfill(44, 62, 232, 42, 0, 0.78)
-    rect(44, 62, 232, 42, 5, 1)
-    print_text("N-PULSE (Z): PULL IRON / PUSH BOT", 160, 70, 12, 8, 1.0, :center, 0)
-    print_text("S-PULSE (X): PUSH IRON / PULL BOT", 160, 82, 8, 8, 1.0, :center, 0)
-    print_text("TAP OR ARROWS + Z/X + UNDO", 160, 94, 7, 8, 1.0, :center, 0)
+    rectfill(44, 56, 232, 42, 0, 0.78)
+    rect(44, 56, 232, 42, 5, 1)
+    print_text("N-PULSE (Z): PULL IRON / PUSH BOT", 160, 64, 12, 8, 1.0, :center, 0)
+    print_text("S-PULSE (X): PUSH IRON / PULL BOT", 160, 76, 8, 8, 1.0, :center, 0)
+    print_text("TAP OR ARROWS + Z/X + UNDO", 160, 88, 7, 8, 1.0, :center, 0)
 
-    # [ PLAY ]
+    # [ CAMPAIGN ]
     c0 = @cursor == 0 ? 10 : 6
-    rectfill(88, 150, 144, 22, @cursor == 0 ? 1 : 0, 0.9)
-    rect(88, 150, 144, 22, c0, 1)
-    print_text("PLAY GAME", 160, 157, c0, 8, 1.0, :center, 0)
+    rectfill(82, 134, 156, 20, @cursor == 0 ? 1 : 0, 0.9)
+    rect(82, 134, 156, 20, c0, 1)
+    print_text("CAMPAIGN (10 STAGES)", 160, 140, c0, 8, 1.0, :center, 0)
+
+    # [ RANDOM 5 ]
+    c1 = @cursor == 1 ? 11 : 6
+    rectfill(82, 158, 156, 20, @cursor == 1 ? 1 : 0, 0.9)
+    rect(82, 158, 156, 20, c1, 1)
+    print_text("RANDOM 5 CHALLENGE", 160, 164, c1, 8, 1.0, :center, 0)
 
     # [ AUTO DEMO ]
-    c1 = @cursor == 1 ? 12 : 6
-    rectfill(88, 178, 144, 22, @cursor == 1 ? 1 : 0, 0.9)
-    rect(88, 178, 144, 22, c1, 1)
-    print_text("AUTO DEMO", 160, 185, c1, 8, 1.0, :center, 0)
+    c2 = @cursor == 2 ? 12 : 6
+    rectfill(82, 182, 156, 20, @cursor == 2 ? 1 : 0, 0.9)
+    rect(82, 182, 156, 20, c2, 1)
+    print_text("AUTO DEMO", 160, 188, c2, 8, 1.0, :center, 0)
 
     print_text("BEST SCORE: #{$best_score}  STAGES: 10", 160, 214, 6, 8, 1.0, :center, 0)
   end
@@ -545,9 +794,12 @@ end
 
 # --- Main Puzzle Scene ---
 class ClockworkScene
-  def initialize(stage_idx)
+  def initialize(stage_idx, mode = :campaign, rseed = 0)
     $scene = :play
     $game_inst = self
+    @mode = mode
+    @rseed = rseed
+    @total_stages = @mode == :random ? $random_specs.size : $stages.size
     @stage_idx = stage_idx
     @w = $cfg[:w]
     @h = $cfg[:h]
@@ -585,8 +837,21 @@ class ClockworkScene
   def load_stage(idx)
     @stage_idx = idx
     $current_stage = idx + 1
-    st_info = $stages[idx]
-    @static = load_stage_static(st_info[:map])
+    if @mode == :random
+      gen = generate_random_stage(idx, @rseed)
+      @static = gen[:static]
+      @cur_name = gen[:name]
+      @cur_par = gen[:par]
+      @bot_plan = gen[:plan] ? gen[:plan].dup : nil
+      @bot_plan_stage = idx
+    else
+      st_info = $stages[idx]
+      @static = load_stage_static(st_info[:map])
+      @cur_name = st_info[:name]
+      @cur_par = st_info[:par]
+      @bot_plan = nil
+      @bot_plan_stage = -1
+    end
     @state = @static[:init_state]
     $px = @state[:px]
     $py = @state[:py]
@@ -596,8 +861,6 @@ class ClockworkScene
     @clear_t = 0
     @pulse_fx = []
     @beam_fx = []
-    @bot_plan = nil
-    @bot_plan_stage = -1
     @bot_need_undo = false
 
     # Visual positions for smooth interpolation
@@ -671,7 +934,7 @@ class ClockworkScene
       @shake = $cfg[:shake_clear]
       sfx(:clear)
       $stages_cleared += 1
-      par = $stages[@stage_idx][:par]
+      par = @cur_par
       bonus = @moves <= par ? 300 : 100
       bonus += 100 if @stage_undos == 0
       $score += 500 + bonus
@@ -738,7 +1001,7 @@ class ClockworkScene
     end
 
     if @bot_plan_stage != @stage_idx || @bot_plan.nil?
-      res = solve_stage_bfs($stages[@stage_idx][:map], $cfg[:bfs_limit])
+      res = solve_static_bfs(@static, $cfg[:bfs_limit])
       @bot_plan = res[1] ? res[1].dup : []
       @bot_plan_stage = @stage_idx
     end
@@ -863,7 +1126,7 @@ class ClockworkScene
     if @clear_t > 0
       @clear_t -= 1
       if @clear_t == 0
-        if @stage_idx + 1 < $stages.size
+        if @stage_idx + 1 < @total_stages
           load_stage(@stage_idx + 1)
         else
           @all_clear = true
@@ -873,7 +1136,35 @@ class ClockworkScene
     end
 
     if @all_clear
-      if btnp(1) || btnp(:mouse_l)
+      if @mode == :random && $bot_mode == :none
+        if btnp(:mouse_l)
+          mx = mouse_x
+          my = mouse_y
+          if my >= 134 && my <= 156
+            if mx >= 46 && mx <= 122
+              sfx(:confirm)
+              run ClockworkScene.new(0, :random, @rseed)
+              return
+            elsif mx >= 128 && mx <= 200
+              sfx(:confirm)
+              run ClockworkScene.new(0, :random, 1 + rand(9999))
+              return
+            elsif mx >= 206 && mx <= 274
+              sfx(:select)
+              run TitleScene.new
+              return
+            end
+          end
+        elsif btnp(1)
+          sfx(:confirm)
+          run ClockworkScene.new(0, :random, @rseed)
+          return
+        elsif btnp(2) || btnp(:key_r)
+          sfx(:confirm)
+          run ClockworkScene.new(0, :random, 1 + rand(9999))
+          return
+        end
+      elsif btnp(1) || btnp(:mouse_l)
         $bot_mode = :none
         run TitleScene.new
       end
@@ -1057,9 +1348,8 @@ class ClockworkScene
     # Top bar
     rectfill(0, 0, @w, 24, 0, 0.85)
     line(0, 24, @w, 24, 5, 1.0)
-    st_info = $stages[@stage_idx]
-    print_text(st_info[:name], 8, 8, 10, 8, 1.0, :left, 0)
-    print_text("MOVES:#{@moves}/#{st_info[:par]}", 180, 8, 7, 8, 1.0, :left, 0)
+    print_text(@cur_name, 8, 8, 10, 8, 1.0, :left, 0)
+    print_text("MOVES:#{@moves}/#{@cur_par}", 180, 8, 7, 8, 1.0, :left, 0)
 
     # [TITLE] button
     rectfill(268, 3, 48, 18, 1, 0.9)
@@ -1080,8 +1370,12 @@ class ClockworkScene
     # Right stats
     print_text("SCORE", 264, 36, 10, 8, 1.0, :left, 0)
     print_text("#{$score}", 264, 48, 7, 8, 1.0, :left, 0)
+    if @mode == :random
+      print_text("SEED", 264, 68, 11, 8, 1.0, :left, 0)
+      print_text("##{@rseed}", 264, 80, 7, 8, 1.0, :left, 0)
+    end
     if $bot_mode != :none
-      print_text("DEMO", 264, 72, 12, 8, 1.0, :left, 0)
+      print_text("DEMO", 264, 104, 12, 8, 1.0, :left, 0)
     end
 
     # Bottom Tap Command Bar
@@ -1110,11 +1404,30 @@ class ClockworkScene
       rect(70, 94, 180, 36, 10, 1)
       print_text("STAGE CLEAR!", 160, 106, 10, 16, 1.0, :center, 0)
     elsif @all_clear
-      rectfill(44, 78, 232, 72, 0, 0.92)
-      rect(44, 78, 232, 72, 10, 1)
-      print_text("ALL CLOCKWORKS ALIGNED!", 160, 92, 10, 8, 1.0, :center, 0)
-      print_text("FINAL SCORE: #{$score}", 160, 112, 7, 8, 1.0, :center, 0)
-      print_text("TAP OR Z FOR TITLE", 160, 130, 12, 8, 1.0, :center, 0)
+      if @mode == :random
+        rectfill(36, 72, 248, 94, 0, 0.94)
+        rect(36, 72, 248, 94, 11, 1)
+        print_text("RANDOM 5 COMPLETE!", 160, 84, 11, 8, 1.0, :center, 0)
+        print_text("SEED: ##{@rseed}  SCORE: #{$score}", 160, 104, 7, 8, 1.0, :center, 0)
+
+        rectfill(46, 134, 76, 22, 1, 0.9)
+        rect(46, 134, 76, 22, 10, 1)
+        print_text("RETRY", 84, 141, 10, 8, 1.0, :center, 0)
+
+        rectfill(128, 134, 72, 22, 1, 0.9)
+        rect(128, 134, 72, 22, 11, 1)
+        print_text("NEW", 164, 141, 11, 8, 1.0, :center, 0)
+
+        rectfill(206, 134, 68, 22, 0, 0.9)
+        rect(206, 134, 68, 22, 6, 1)
+        print_text("TITLE", 240, 141, 7, 8, 1.0, :center, 0)
+      else
+        rectfill(44, 78, 232, 72, 0, 0.92)
+        rect(44, 78, 232, 72, 10, 1)
+        print_text("ALL CLOCKWORKS ALIGNED!", 160, 92, 10, 8, 1.0, :center, 0)
+        print_text("FINAL SCORE: #{$score}", 160, 112, 7, 8, 1.0, :center, 0)
+        print_text("TAP OR Z FOR TITLE", 160, 130, 12, 8, 1.0, :center, 0)
+      end
     end
   end
 end
