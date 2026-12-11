@@ -1,0 +1,78 @@
+name: Deploy Usakame Games to GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "games/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout usakame-user
+        uses: actions/checkout@v4
+
+      - name: Checkout usakame engine
+        uses: actions/checkout@v4
+        with:
+          repository: ongaeshi/usakame
+          ref: main
+          path: _usakame
+
+      - name: Install Linux build and Xvfb dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libudev-dev libasound2-dev libx11-dev libxi-dev \
+            libgl1-mesa-dev libgl1-mesa-dri xvfb
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: _usakame
+
+      - name: Build uk CLI and release WASM runtime
+        working-directory: _usakame
+        run: |
+          cargo build --release --bin uk
+          cargo build --release --target wasm32-unknown-unknown --bin uk
+
+      - name: Export static web portal
+        env:
+          UK_WASM_PATH: ${{ github.workspace }}/_usakame/target/wasm32-unknown-unknown/release/uk.wasm
+        run: |
+          xvfb-run -a ./_usakame/target/release/uk export web ./dist ./games \
+            --release \
+            --title "Usakame Games"
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./dist
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
