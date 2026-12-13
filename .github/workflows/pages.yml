@@ -5,6 +5,7 @@ on:
     branches: ["main"]
     paths:
       - "games/**"
+      - "images/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -63,6 +64,9 @@ jobs:
         env:
           UK_WASM_PATH: ${{ github.workspace }}/_usakame/target/wasm32-unknown-unknown/release/uk.wasm
         run: |
+          if compgen -G "./images/*.png" > /dev/null; then
+            cp -f ./images/*.png ./games/
+          fi
           xvfb-run -a ./_usakame/target/release/uk export web ./dist ./games \
             --release \
             --title "Usakame Games"
