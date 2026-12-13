@@ -53,6 +53,8 @@ jobs:
 
       - name: Build uk CLI and release WASM runtime
         working-directory: _usakame
+        env:
+          CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS: "-C link-arg=--allow-undefined"
         run: |
           cargo build --release --bin uk
           cargo build --release --target wasm32-unknown-unknown --bin uk
