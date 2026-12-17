@@ -163,3 +163,14 @@ Phase 3 に引き続き、**ゲームバランスやエンティティ仕様の�
 | 73 | [x] | `games/73_magnet_clockwork.rb` | **MAGNET CLOCKWORK** — N/S磁力パルスで鉄箱と自動人形を連鎖誘導する磁力からくりタクティクスパズル（全10面＋RANDOM 5＋Undo） | 320x240 | 【`uk_verify` ソルバー保証＆タップ完全操作検証】`@MAP :stage01..:stage10`＋BFS検証付き自動生成 `RANDOM 5` モード、`def uk_verify` 内で全10面の最短手数BFSソルバーを実行し可解性＆抜け道なしを機械保証、マウス/iPhoneタップ(`:mouse_l`)完全操作＋Undo＋DEMO観戦、6/8拍子トイボックス・ハープシコード4ch BGM(`T126` `pulse12`+`organ`)実装 |
 | 74 | [x] | `games/74_star_diver_dx.rb` | **STAR DIVER DX** — 【06進化版】グレイズ近接倍率・3択ビルド勝率均衡・5ゾーン弾幕ボスを20シード統計で磨き上げた縦STG | 256x256 | 【過去作自律チューニング進化検証】前作 `06_star_diver.rb` を新基盤で全面刷新、グレイズ倍率＆オーバードライブ・`build=` 引数×`bot=human` 20シード統計によるビルド間勝率均等化＆空白時間排除、16-bit `@PALETTE` ドット絵＋加算レーザー発光、通常(`T160`)⇔ボス(`T174`) 4chシンセBGM動的切替、タップDEMO観戦対応実装 |
 
+---
+
+## Phase6.1 (75-76) 2026-12-17
+
+`usakame-sketchbook` 上で `/usakame-gamedev` 自律開発ワークフローにより高い完成度で仕上がった2本（`parry_knight.rb` / `catch_santa.rb`）を選抜昇格し、最新のクラスベースシーン構成（`TitleScene` / `GameScene` / `EffectSystem` + `$cfg` + タップ `[ AUTO DEMO ]` + `save_set` ハイスコア保存）へ全面リファクタリングして収録。開発セッションの振り返りと改善要望を `docs/engine_feedback_6_1.md` に記録する。
+
+| No. | Status | File | タイトル & コンセプト | 解像度 | 自律チューニング検証軸・サウンド個性・設計メモ |
+| :---: | :---: | :--- | :--- | :---: | :--- |
+| 75 | [x] | `games/75_parry_knight.rb` | **PARRY KNIGHT** — ダッシュ斬りとジャストパリィ貫通反射で戦う1画面アリーナ剣戟アクション（全3ステージ） | 256x256 | `@MAP :arena`＋`@OBJECTS`、空振り硬直28F＋スタミナ制で連打最適解を排除、中央寄りソウルジェム回収でコンボ(最大x8)＆スタミナ循環、クラスベースシーン＋`EffectSystem`刷新、3ch BGM、タップ `[ AUTO DEMO ]`・`save_set` ハイスコア保存実装 |
+| 76 | [x] | `games/76_catch_santa.rb` | **CATCH SANTA!** — 雪降るクリスマスの屋根の上で煙突ワープするサンタをリボン投げ縄で捕まえる屋上チェイスアクション（全3ステージ） | 256x256 | 専用背景アート `@BG :christmas_night`（`games/assets/catch_santa_bg.jpg`）＋カスタム `@PALETTE 1/2` 16×16ドット絵＋降雪パーティクル、可変ジャンプ＆すり抜け床・斜め上リボン投げ縄・ゴールデンベルブースト、クラスベースシーン＋`EffectSystem`刷新、クリスマス調3ch BGM、タップ `[ AUTO DEMO ]`・`save_set` 実装 |
+
