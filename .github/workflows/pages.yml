@@ -67,7 +67,8 @@ jobs:
           if compgen -G "./images/*.png" > /dev/null; then
             cp -f ./images/*.png ./games/
           fi
-          xvfb-run -a ./_usakame/target/release/uk export web ./dist ./games \
+          mapfile -t games < <(printf '%s\n' ./games/*.rb | LC_ALL=C sort -r)
+          xvfb-run -a ./_usakame/target/release/uk export web ./dist "${games[@]}" \
             --release \
             --title "Usakame Games"
 
