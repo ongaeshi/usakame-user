@@ -19,7 +19,7 @@ description: >-
 | :--- | :--- |
 | **画面解像度** | 標準 `256 × 256`（`config(width:, height:)` で変更可、16×16 基準タイル） |
 | **入力体系** | 方向4キー（`:left`, `:right`, `:up`, `:down`）＋ 2ボタン（`1`, `2`）＋ 任意でマウス（`:mouse_l` 等） |
-| **ファイル構成** | 単一 `.rb` ＋ `__END__` 末尾リソース（`@PALETTE`, `@SPRITE`, `@MAP`, `@OBJECTS`, `@SFX`, `@MUSIC`） |
+| **ファイル構成** | 単一 `.rb`（クラスベースシーン `run TitleScene.new` + `EffectSystem` + `$cfg`）＋ `__END__` 末尾リソース（`@PALETTE`, `@SPRITE`, `@MAP`, `@OBJECTS`, `@SFX`, `@MUSIC`） |
 | **Ruby 実行環境** | **mrubyedge**（`sample`, `shuffle`, `reverse`, `delete`, `key?`, `gsub`, `sleep`, `Time.now` 等は未実装。`docs/mrubyedge_api.md` 必須確認） |
 | **スプライト生成** | 主人公・ボス等 → `/usakame-sprite`、プロトタイプ・量産 → `/usakame-sprite-fast` |
 
@@ -34,7 +34,7 @@ description: >-
 
 1. **複数案の発散と比較**: いきなり実装に入らず、方向＋2ボタンで成立するコアメカニクスを 2〜3 案出し、「操作の明快さ」「リスク＆リターン」「退屈な最適解の有無」で比較選定する。
 2. **退屈な最適解の排除**: 放置・1ボタン連打・画面端ガン待ち・安全地帯ループが最適戦略にならないルール（時間圧・前進インセンティブ・弾速/誘導・リソース循環）を設計段階で組み込む。
-3. **不変条件のコード化**: パズル可解性・マップ到達性・パラメータ整合性・バランス閾値を `def uk_verify` / `def check_balance` としてスクリプトに埋め込み、`uk check` で毎回自動検証する。
+3. **不変条件のコード化**: パズル可解性・マップ到達性・パラメータ整合性・バランス閾値を `def uk_verify(scene)` / `def check_balance(scene)`（または引数なし版）としてスクリプトに埋め込み、`uk check` で毎回自動検証する。
 
 ### Phase 2: ファーストプレイアブル ＆ ボット・複数シード統計による調整
 詳細: [references/refinement-and-tuning.md](references/refinement-and-tuning.md)
@@ -53,8 +53,9 @@ description: >-
 詳細: [references/feel-visuals-and-sound.md](references/feel-visuals-and-sound.md)
 
 1. **手触り演出の実装**: ヒットストップ、画面揺れ（`camera` オフセット）、被弾フラッシュ、ノックバック、先行入力、コヨーテタイム、撃破パーティクルを追加する。
-2. **連続フレーム目視確認（`--strip`）**:
+2. **連続フレーム目視確認（`--strip` / `--capture-on`）**:
    - `uk run game.rb scene=play --inputs play.json --strip tmp/strip.png --frames 1..120 --step 10` でジャンプ軌道・ノックバック・弾幕視認性・UI 遷移を 1 枚のコンタクトシート PNG で確認する。
+   - `uk run game.rb --capture-on parry,catch --strip --capture-pad 3` で `trace_event` 発火時の前後フレームを自動収録し、点滅 UI は `--strip --frames 1..60 --step 10` または高デューティ比（`(@tick % 40) < 30`）で撮り逃しを防ぐ。
 3. **厳格チェックとアセット品質保証**:
    - `uk check game.rb --strict -g --frames 180` でテキストはみ出し・未使用 `@SPRITE` / `@OBJECTS`・実行時例外をゼロにする。
    - `uk spr game.rb -s`、`uk map game.rb -s`、`uk sfx game.rb --check-only -q` で全アセットの音割れ・無音・視認性を検証する。
@@ -73,8 +74,8 @@ uk check game.rb scene=play bot=human --seeds 1..20 --frames 1800 --no-draw --st
 # 人間プレイの入力録画（ウィンドウ終了または F10 で保存、シード自動記録・RLE 圧縮）
 uk run game.rb --record play.json
 
-# 確定入力の再生・状態トレース出力
-uk check game.rb --inputs play.json --trace trace.json --trace-vars px,py,hp --stats
+# 確定入力の再生・状態トレース出力（クラスベースシーンの @ivar も直接計測可）
+uk check game.rb --inputs play.json --trace trace.json --trace-vars @px,@py,@hp --stats
 
 # 同じ確定入力で連続フレームのフィルムストリップ PNG を撮影して目視確認
 uk run game.rb --inputs play.json --strip tmp/strip.png --frames 1..120 --step 10

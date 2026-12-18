@@ -174,3 +174,13 @@ Phase 3 に引き続き、**ゲームバランスやエンティティ仕様の�
 | 75 | [x] | `games/75_parry_knight.rb` | **PARRY KNIGHT** — ダッシュ斬りとジャストパリィ貫通反射で戦う1画面アリーナ剣戟アクション（全3ステージ） | 256x256 | `@MAP :arena`＋`@OBJECTS`、空振り硬直28F＋スタミナ制で連打最適解を排除、中央寄りソウルジェム回収でコンボ(最大x8)＆スタミナ循環、クラスベースシーン＋`EffectSystem`刷新、3ch BGM、タップ `[ AUTO DEMO ]`・`save_set` ハイスコア保存実装 |
 | 76 | [x] | `games/76_catch_santa.rb` | **CATCH SANTA!** — 雪降るクリスマスの屋根の上で煙突ワープするサンタをリボン投げ縄で捕まえる屋上チェイスアクション（全3ステージ） | 256x256 | 専用背景アート `@BG :christmas_night`（`games/assets/catch_santa_bg.jpg`）＋カスタム `@PALETTE 1/2` 16×16ドット絵＋降雪パーティクル、可変ジャンプ＆すり抜け床・斜め上リボン投げ縄・ゴールデンベルブースト、クラスベースシーン＋`EffectSystem`刷新、クリスマス調3ch BGM、タップ `[ AUTO DEMO ]`・`save_set` 実装 |
 
+---
+
+## Phase7 (77–) 2026-12-18
+
+Phase 6（`docs/engine_feedback_phase6.md`）および Phase 6.1（`docs/engine_feedback_phase6_1.md`）で整備された最新自律開発フロー（クラスベースシーン構成、`uk_verify_once(scene)` / `uk_verify(scene)` / `check_balance(scene)`、`--jobs auto`、`--stop-on-event`、`time_to_first_death`、`--trace-vars @ivar`、`--capture-on`＋`--capture-pad`、`uk map --grid`、`uk browser --pad` 対応）をフル活用し、1本ずつ企画・制作・定量調整・検収して積み上げていくフェーズ。
+
+| No. | Status | File | タイトル & コンセプト | 解像度 | 自律チューニング検証軸・サウンド個性・設計メモ |
+| :---: | :---: | :--- | :--- | :---: | :--- |
+| 77 | [ ] | `games/77_tenpai_dungeon.rb` | **TENPAI DUNGEON** — スピード麻雀の手牌構築と役コンボで魔物を撃破する1人麻雀ローグライト | 480x270 | クラスベースシーン構成、`uk_verify_once(scene)` でアガリ判定（面子分解）・役計算の単体自動検証、`build=` 引数×`--seeds 1..20 --jobs auto --stop-on-event clear,dead` によるお守りビルド間勝率均衡、戦闘後3択（ドラ/赤牌化・お守り強化）、`--capture-on ron,yakuman,clear` 自動撮影、マウス/スマホタップ完全操作＋キーボード両対応、和風ジャズ/東洋ファンク4ch BGM＆ツモ/打牌/ロン `@SFX`、タップ `[ AUTO DEMO ]`・`save_set` 実装予定 |
+

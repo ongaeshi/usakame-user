@@ -452,3 +452,99 @@ Phase 6 では従来の「10本一括・無停止コミット」から切り替�
   2. `docs/engine_feedback_phase6.md` を新規作成し、自律3フェーズ開発（`--seeds`/`--no-draw`/`--stats`/`uk_verify`/`check_balance`/`--strict`/`--strip`/ボット調整）の実戦での効果・新たに気づいた課題・今後の改善要望（`uk browser` でのスマホ確認向けバーチャルパッドオーバーレイ表示やリモート試聴支援などを含む）を整理する。
   ```
 
+---
+
+## 10. Phase 7 (77–) 実行用プロンプトテンプレート（自律反復フロー完全版 ＆ 1本ずつ制作・検収）
+
+Phase 6（`docs/engine_feedback_phase6.md`）および Phase 6.1（`docs/engine_feedback_phase6_1.md`）で実装されたエンジン・CLI・スキルの最新機能をすべて組み込んだテンプレートです。
+
+- **クラスベース構成標準化**: `TitleScene` / `GameScene` / `EffectSystem` + `$cfg`、`current_scene`・`uk_verify_once(scene)` / `uk_verify(scene)` / `check_balance(scene)` の1引数渡し、`--trace-vars @ivar` 直接トレース
+- **多シード検証の高速化・正確化**: `--jobs auto` 並列実行、`--stop-on-event clear,dead` 早期終了、`time_to_first_death` 標準集計、`uk_verify_once` による重い静的検証の1回限定化
+- **視覚・マップ検査の自動化**: `--capture-on <events> --strip --capture-pad 2` で決定的瞬間を自動撮影、`uk map --grid` で複数面を1枚俯瞰、点滅UIの撮り逃し防止
+- **表現力とモバイル実機検収**: 修正済み暗闇ライトマップ（`cls` + `blend(:erase)`）、専用背景アート `@BG`（使用時は `uk pack --resize-bg` で1ファイル完結）、`uk browser --pad` スマホバーチャルパッド操作対応
+
+### 10.1 1本制作 ＆ リモート検収パック出力用 `/goal` プロンプト（コピペ用）
+
+```markdown
+/goal このリポジトリの `ROADMAP.md` にある `Phase7` のうち、**指定された1本（または最初の未着手 `[ ]` 1本）** を対象とし、最新の自律ゲーム開発ワークフロー（`.agents/skills/usakame-gamedev/SKILL.md` ＆ Phase 6/6.1 改善機能）で徹底的に制作・定量バランス調整・視覚/音声検証を行い、最後に検収レポート（GIF・イベント自動撮影ストリップ・20シード統計比較表）を提示してユーザーの確認を待ってください（※ユーザー承認前は `git commit` と `ROADMAP.md` の `[x]` 更新を行わないこと）。
+
+## 事前確認（必ず最初に読むこと）
+1. `AGENTS.md`、`ROADMAP.md`、`docs/api.md`、`docs/mrubyedge_api.md`
+2. `docs/engine_feedback_phase6.md` および `docs/engine_feedback_phase6_1.md`
+3. `.agents/skills/usakame-gamedev/SKILL.md` と `references/` 配下の3ファイル（`design-and-invariants.md`, `refinement-and-tuning.md`, `feel-visuals-and-sound.md`）
+4. `.agents/skills/usakame-sprite/SKILL.md`（主役・ボス等）および `.agents/skills/usakame-sprite-fast/SKILL.md`（タイル・小物用）
+
+## アーキテクチャ標準（Phase 7 必須）
+- **クラスベースシーン構成**: `TitleScene` / `GameScene` / `EffectSystem` + 冒頭の浅い設定ハッシュ `$cfg = { ... }` で構成し、`run TitleScene.new` で起動する（計測用のグローバル変数二重管理は行わない）。
+- **検証フック（1引数 `scene` 渡し対応）**:
+  - `def uk_verify_once(scene)`: 重い不変検証（全ステージBFSソルバー、全マップの埋没・接地・ギミック整合チェック、役計算/ルール単体検証等）を実装し、`--seeds` 実行時の重複を排除する。
+  - `def uk_verify(scene)`: 毎実行の異常値チェック（画面外脱出・HP破綻・進行不能）を実装する。
+  - `def check_balance(scene)`: `score`, `hits`, `kills`, `stage_reached`, `cleared` 等の主要メトリクスを `Hash` で返す（`time_to_first_death` は `trace_event(:dead)` によりエンジンが自動集計する）。
+- **1ファイル完結 ＆ 専用 `@BG` 運用**: 原則 `games/XX_<name>.rb` の1ファイル完結とする。専用背景アート `@BG` を採用する場合は `uk check --strict` のサイズ警告を解消し、`uk pack --resize-bg` でリサイズ＆インライン化できる状態にする。
+- **永続セーブ**: `config(save_id: "...", save_salt: "...")` ＋ `save_set` / `save_get` を組み込む。
+
+## 自律3フェーズ反復ループ（一発書き終了は禁止）
+
+### Phase 1: コンセプト深掘り ＆ 不変条件（Invariants）設計
+1. 採用テーマに対し、コアメカニクス・リスク＆リターンの具体案を **2〜3案比較** し、最も手触りと駆け引きが際立つ1案を選定する（比較と選定理由を最終レポートに記載）。
+2. **退屈な最適解の排除**: 「放置（Idle）」「1ボタン連打（Mash）」「画面端ガン待ち」「安全地帯ループ」が最適解にならないルールを組み込む。
+3. `uk_verify_once(scene)` / `uk_verify(scene)` / `check_balance(scene)` を先行設計して組み込む。
+
+### Phase 2: 3種ボット実装 ＆ 並列20シード統計による足し引き調整（最低3回計測）
+1. **CLI 引数 ＆ トレースフック（通常プレイ時はゼロ負荷）**:
+   - `arg(:scene, :title)`、`arg(:stage, 1)`、`arg(:bot, :none)`（`:none` / `:idle` / `:mash` / `:human`）、`arg(:god, false)` を実装する。
+   - `update` 内で `trace(...)` と `trace_event(:hit / :kill / :clear / :dead / <固有の見せ場イベント>, ...)` を記録する。
+   - デバッグ・原因特定時は `--trace-vars @px,@py,@hp` で `current_scene` のインスタンス変数を直接トレースする。
+2. **人間風ボット（`bot=human`）と比較ボット（`bot=idle`, `bot=mash`）**:
+   - `bot=human` は超人AIにせず、反応遅延（10〜18F）・判断維持間隔（6〜12F）・見落とし率（10〜20%）を持たせる。
+3. **高速並列アブレーション調整**:
+   - `uk check games/<file>.rb scene=play bot=<bot> --seeds 1..20 --jobs auto --frames 2400 --no-draw --stop-on-event clear,dead --stats` を実行する。
+   - 1〜2要素ずつ `$cfg` や敵・地形・確率分布を調整し、**最低2回以上の改善イテレーション（計3回以上の計測）** で Before / After を確認する。
+   - 健全性基準：`bot=human` が `idle` / `mash` を明確に上回り、開幕即死シードや空白時間（過大な Idle 率）がなく、複数ステージでは難易度が滑らかに上昇すること。
+
+### Phase 3: 手触り（Game Feel）・モバイル検収導線・個性化4chサウンド仕上げ
+1. **手触り ＆ 視覚演出**:
+   - ヒットストップ、画面揺れ（HUD前にリセット）、被弾フラッシュ、先行入力・コヨーテタイム、パーティクル、カスタム `@PALETTE`、修正済み `:gpu` 暗闇ライトマップ／永続デカール等を仕上げる。
+   - 点滅 UI は撮影フレームで消えない周期・最低アルファ配慮を行う。
+2. **スマホ（`uk browser --pad`）＆ リモート観戦配慮**:
+   - 方向4キー＋ボタン1/2（ずらし押し含む）で快適に遊べる操作設計にし、パズル／カード／ボード系はマウス／タップ（`:mouse_l`）のみで全操作が完結するようにする。
+   - タイトル画面にタップ（`btnp(:mouse_l)`）で起動できる `[ PLAY ]` と `[ AUTO DEMO ]`（`bot=human` 音付きライブ観戦、隅タップでタイトル復帰）を必ず配置する。
+3. **サウンド・BGM 個性化（6原則）**:
+   - 4ch（`ch0`〜`ch3`）完全活用、休符・付点・A/Bメロ展開、作品固有のスケール・拍子・テンポ・波形、`wave=noise` は短音＋休符（`vol=1〜2`）、4ch拍数完全一致、`@SFX` による主要SE上書き。
+
+## 完了ゲート ＆ 検収パック作成（すべて警告・エラーゼロ必須）
+1. **厳格ヘッドレス検証**:
+   - `pwsh -NoProfile -File scripts/verify_game.ps1 games/<file>.rb`
+   - `uk check games/<file>.rb -g --frames 360 --strict --stats`（テキストはみ出し・未使用リソース・未定義ボタンシンボル・`@MAP` 特殊文字・`@BG` 過大サイズ・`uk_verify` 違反ゼロ）
+2. **最終20シード統計（並列・早期終了）**:
+   - `idle` / `mash` / `human` の3種について `--seeds 1..20 --jobs auto --frames 2400 --no-draw --stop-on-event clear,dead --stats` を取得（`time_to_first_death` を含む）。
+3. **非対話アセット ＆ イベント自動キャプチャ**:
+   - `uk spr games/<file>.rb -s tmp/sprites.png`
+   - `uk sfx games/<file>.rb --no-play -s tmp/sfx.png`
+   - （複数 `@MAP` 使用時）`uk map games/<file>.rb -s tmp/map_grid.png --grid <CxR>`（`@OBJECTS` 壁埋没警告ゼロ確認）
+   - `uk run games/<file>.rb -s tmp/preview.png -f 60`（タイトル＆点滅UI視認確認）
+   - `uk run games/<file>.rb scene=play bot=human --capture-on <固有イベント,hit,clear> --strip tmp/events_strip.png --capture-pad 2 --frames 1200`（決定的瞬間を自動撮影して目視確認）
+   - `uk run games/<file>.rb scene=play bot=human -s images/<file>.png -f 180`
+   - `uk run games/<file>.rb scene=play bot=human --gif images/<file>.gif -f 180 --start-frame 60`
+4. **検収 Artifact の提示**:
+   - `images/<file>.gif`・`tmp/events_strip.png`・`tmp/preview.png`（必要に応じ `tmp/map_grid.png`）を Artifact へ埋め込み、①比較案と採用理由、②アブレーション推移、③20シード統計表、④サウンド構成をまとめて停止すること。
+```
+
+### 10.2 確認後の返信用ショートプロンプト集
+
+- **① OKでコミットして完了**:
+  ```markdown
+  OKです！`ROADMAP.md` の該当行を `[x]` に更新して実装メモを追記し、`git add` と `git commit`（`feat(games): add <file> - <Title>`）を連結せず別々の単独コマンドで実行して完了してください。
+  ```
+- **② 追加調整を依頼**:
+  ```markdown
+  以下の点を調整して、再度 `--seeds 1..20 --jobs auto` の統計比較とプレイGIF・イベント自動撮影ストリップを更新して見せてください：
+  - （調整内容）
+  ```
+- **③ Phase 7 完了後の仕上げ（ショーケース＆フィードバック整理）**:
+  ```markdown
+  Phase 7 の制作が完了したので、仕上げとして以下を実行・コミットしてください（`git add` と `git commit` は単独コマンドで実行）：
+  1. `docs/games_showcase.md` の末尾に `## Phase7 (77-...)` を追記し、各作品のプレイGIFリンク（`../images/<file>.gif`）、おすすめポイント、自律チューニング＆新機能活用の工夫点をまとめる。
+  2. `docs/engine_feedback_phase7.md` を新規作成し、Phase 6/6.1 改善機能（`--jobs auto`・`--stop-on-event`・`uk_verify_once`・`--capture-on`・クラスベースシーン・`--trace-vars @ivar`・`uk browser --pad` 等）の実戦での効果と次期改善要望を整理する。
+  ```
+
