@@ -1,8 +1,8 @@
 # ==============================================================================
 # 77. TENPAI DUNGEON
 # ------------------------------------------------------------------------------
-# スピード麻雀（8枚手牌：2面子1雀頭／四対子）の手牌構築と役コンボで魔物を
-# 撃破する1人麻雀ローグライト（全5ステージ・3種お守りビルド・戦闘後3択強化）
+# 8枚手牌（2面子1雀頭／四対子）の手牌構築と役コンボで、残り手数内に魔物を
+# 撃破するターン制1人麻雀ローグライト（全5ステージ・3種お守りビルド・3択強化）
 # 480x270 / 1ファイル完結 / クラスベースシーン / 4ch和風ジャズBGM / タップ完全対応
 #
 # 【操作方法】
@@ -32,26 +32,22 @@ $cfg = {
   build: arg(:build, :any),    # :any | :speed | :flush | :riichi
   god: arg(:god, false),
 
-  # Player stats
-  max_hp: 110,
+  # Damage & Scoring
   riichi_dmg_mult: 1.30,
   ron_dmg_mult: 1.25,
-  ron_atb_stun: 0.55,          # Fraction of enemy ATB drained on Ron Counter
-  tsumo_atb_push: 0.35,        # Fraction of enemy ATB pushed back on Tsumo
   base_dmg: 16,
   han_dmg: 10,
   mangan_bonus: 7,             # Extra damage per han >= 5
-  yakuman_dmg: 195,
+  yakuman_dmg: 220,
 
-  # Enemy ATB pacing
-  discard_atb_tick: 5.5,       # Enemy ATB gained per discard
-  riichi_discard_tick: 3.5,    # Reduced ATB gain while locked in Riichi
-  enemy_drop_every: 1,         # Enemy drops a Ron-able tile every discard (2P mahjong cadence)
-  ron_window_frames: 90,       # Frames enemy tile stays Ron-able
+  # Turn-based pacing
+  enemy_drop_every: 1,         # Enemy drops a Ron-able tile every player discard
+  ron_turn_bonus: 2,           # Extra turns gained on Ron Counter
+  turn_clear_score: 50,        # Score bonus per remaining turn on stage clear
 
   # Human bot parameters
-  bot_delay_min: 10,
-  bot_delay_max: 15,
+  bot_delay_min: 6,
+  bot_delay_max: 10,
   bot_miss_rate: 12            # % chance of suboptimal discard
 }
 
@@ -60,50 +56,50 @@ $builds = {
   speed: {
     name: "SWIFT FAN",
     jp: "速攻の扇",
-    desc: "TANYAO/PINFU +2 HAN, SLOW ATB & +6HP",
+    desc: "TANYAO/PINFU +2 HAN & WIN +5 TURNS",
     col: 11,
-    atb_mult: 0.78,
+    extra_turns: 4,
     han_bonus_yaku: [:tanyao, :pinfu, :tsumo],
     bonus_han: 2,
     dmg_mult: 1.02,
-    riichi_shield: 1.0,
-    win_heal: 6
+    win_turn_bonus: 5,
+    riichi_turn_bonus: 0
   },
   flush: {
     name: "DRAGON SEAL",
     jp: "龍脈の印",
-    desc: "HONITSU/YAKUHAI +2 HAN & DRAIN +10HP",
+    desc: "HONITSU/YAKUHAI +2 HAN & DMG x1.26",
     col: 8,
-    atb_mult: 0.82,
+    extra_turns: 4,
     han_bonus_yaku: [:honitsu, :chinitsu, :yakuhai, :chanta, :honrouto],
     bonus_han: 2,
-    dmg_mult: 1.18,
-    riichi_shield: 1.0,
-    win_heal: 10
+    dmg_mult: 1.26,
+    win_turn_bonus: 4,
+    riichi_turn_bonus: 0
   },
   riichi: {
     name: "GAMBLER DICE",
     jp: "勝負師の賽",
-    desc: "RIICHI/RON/PAIRS +2 HAN & SHIELD",
+    desc: "RIICHI/RON/PAIRS +2 HAN & RIICHI +4T",
     col: 12,
-    atb_mult: 0.96,
+    extra_turns: 2,
     han_bonus_yaku: [:riichi, :ron, :toitoi, :shitoitsu, :iipeiko],
     bonus_han: 2,
-    dmg_mult: 1.00,
-    riichi_shield: 0.64,
-    win_heal: 0
+    dmg_mult: 1.05,
+    win_turn_bonus: 3,
+    riichi_turn_bonus: 4
   }
 }
 
 $build_order = [:speed, :flush, :riichi]
 
-# 5 Dungeon Stages
+# 5 Dungeon Stages (Defeat each foe within the turn limit!)
 $stages = {
-  1 => { name: "TILE SLIME",   jp: "牌スライム", sprite: :mob_slime,  hp: 75,  atk: 16, atb_max: 240.0, atb_spd: 1.08, bg_tint: "#1F5844", is_boss: false },
-  2 => { name: "BAMBOO KAPPA", jp: "竹河童",     sprite: :mob_kappa,  hp: 100, atk: 18, atb_max: 235.0, atb_spd: 1.16, bg_tint: "#1C4F52", is_boss: false },
-  3 => { name: "TENGU DEALER", jp: "天狗雀士",   sprite: :mob_tengu,  hp: 125, atk: 20, atb_max: 230.0, atb_spd: 1.24, bg_tint: "#4E2A3C", is_boss: false },
-  4 => { name: "ONI BANKER",   jp: "鬼の胴元",   sprite: :mob_oni,    hp: 155, atk: 22, atb_max: 225.0, atb_spd: 1.32, bg_tint: "#4A2226", is_boss: false },
-  5 => { name: "JADE DRAGON",  jp: "翡翠の龍神", sprite: :mob_dragon, hp: 195, atk: 25, atb_max: 220.0, atb_spd: 1.40, bg_tint: "#1D2F5E", is_boss: true  }
+  1 => { name: "TILE SLIME",   jp: "牌スライム", sprite: :mob_slime,  hp: 75,  turns: 42, bg_tint: "#1F5844", is_boss: false },
+  2 => { name: "BAMBOO KAPPA", jp: "竹河童",     sprite: :mob_kappa,  hp: 105, turns: 44, bg_tint: "#1C4F52", is_boss: false },
+  3 => { name: "TENGU DEALER", jp: "天狗雀士",   sprite: :mob_tengu,  hp: 140, turns: 46, bg_tint: "#4E2A3C", is_boss: false },
+  4 => { name: "ONI BANKER",   jp: "鬼の胴元",   sprite: :mob_oni,    hp: 180, turns: 48, bg_tint: "#4A2226", is_boss: false },
+  5 => { name: "JADE DRAGON",  jp: "翡翠の龍神", sprite: :mob_dragon, hp: 230, turns: 52, bg_tint: "#1D2F5E", is_boss: true  }
 }
 
 # --- Portable Array Helpers (verify_game.py strict-clean) ---
@@ -773,7 +769,8 @@ end
 
 def uk_verify(scene = nil)
   return true unless scene.is_a?(GameScene)
-  raise "Invalid HP: #{scene.hp}" if scene.hp < 0 || scene.hp > scene.max_hp
+  raise "Invalid turns_left: #{scene.turns_left}" if scene.turns_left < 0
+  raise "Invalid max_turns: #{scene.max_turns}" if scene.max_turns < 1
   raise "Invalid enemy HP: #{scene.enemy_hp}" if scene.enemy_hp < 0 || scene.enemy_hp > scene.enemy_max_hp
   raise "Invalid stage: #{scene.stage}" if scene.stage < 1 || scene.stage > 5
   raise "Invalid score: #{scene.score}" if scene.score < 0
@@ -794,7 +791,8 @@ def check_balance(scene = nil)
     rons: scene.total_rons,
     yakumans: scene.total_yakumans,
     riichis: scene.total_riichis,
-    hits: scene.total_hits,
+    turns_used: scene.total_turns_used,
+    turns_saved: scene.total_turns_saved,
     avg_han: avg_han,
     cleared: scene.cleared_all ? 1 : 0
   }
@@ -1272,8 +1270,8 @@ class TitleScene
 
     # Title Logo
     print_text("TENPAI DUNGEON", 240, 28, 10, 16, 1.0, :center, 0)
-    print_text("SPEED MAHJONG ROGUELITE", 240, 52, 7, 8, 1.0, :center, 0)
-    print_text("2 MELDS + 1 PAIR OR 4 PAIRS TO STRIKE!", 240, 68, 11, 8, 1.0, :center, 0)
+    print_text("TURN-BASED MAHJONG ROGUELITE", 240, 52, 7, 8, 1.0, :center, 0)
+    print_text("DEFEAT EACH FOE WITHIN THE TURN LIMIT!", 240, 68, 11, 8, 1.0, :center, 0)
 
     # Best record badge
     if @best_score > 0
@@ -1294,7 +1292,7 @@ class TitleScene
       rect(bx, by, 128, 44, sel ? 10 : 5, sel ? 2 : 1)
       print_text(b[:name], bx + 64, by + 6, sel ? 10 : b[:col], 8, 1.0, :center, 0)
       print_text(b[:jp], bx + 64, by + 18, 7, 8, 1.0, :center)
-      short_d = bkey == :speed ? "FAST TANYAO +2" : (bkey == :flush ? "FLUSH/DRG +2" : "RIICHI SHIELD")
+      short_d = bkey == :speed ? "TANYAO+2 / WIN+5T" : (bkey == :flush ? "FLUSH+2 / DMG x1.2" : "RIICHI+2 / +4T")
       print_text(short_d, bx + 64, by + 31, 6, 8, 1.0, :center)
       i += 1
     end
@@ -1318,13 +1316,13 @@ class TitleScene
 end
 
 # ==============================================================================
-# GAME SCENE (5-Stage Speed Mahjong Roguelite)
+# GAME SCENE (5-Stage Turn-Based Mahjong Roguelite)
 # ==============================================================================
 class GameScene
-  attr_reader :stage, :hp, :max_hp, :enemy_hp, :enemy_max_hp, :score, :frame
+  attr_reader :stage, :turns_left, :max_turns, :enemy_hp, :enemy_max_hp, :score, :frame
   attr_reader :phase, :hand, :riichi, :build_key, :dora_ids, :slot_waits
   attr_reader :total_kills, :total_wins, :total_rons, :total_yakumans
-  attr_reader :total_riichis, :total_hits, :total_han, :cleared_all
+  attr_reader :total_riichis, :total_turns_used, :total_turns_saved, :total_han, :cleared_all
 
   def initialize(start_stage = 1, bot_mode = :none, build_key = :any)
     @stage = start_stage < 1 ? 1 : (start_stage > 5 ? 5 : start_stage)
@@ -1339,9 +1337,10 @@ class GameScene
     @charm_lv = 1
     @extra_reds = 0
     @extra_doras = 0
+    @bonus_max_turns = 0
 
-    @max_hp = $cfg[:max_hp]
-    @hp = @max_hp
+    @max_turns = 16
+    @turns_left = 16
     @score = 0
     @frame = 0
 
@@ -1351,7 +1350,8 @@ class GameScene
     @total_rons = 0
     @total_yakumans = 0
     @total_riichis = 0
-    @total_hits = 0
+    @total_turns_used = 0
+    @total_turns_saved = 0
     @total_han = 0
     @cleared_all = false
 
@@ -1390,15 +1390,12 @@ class GameScene
     @enemy_sprite = st[:sprite]
     @enemy_max_hp = st[:hp]
     @enemy_hp = st[:hp]
-    @enemy_atk = st[:atk]
-    @enemy_atb = 0.0
-    @enemy_atb_max = st[:atb_max]
-    @enemy_atb_spd = st[:atb_spd] * $builds[@build_key][:atb_mult]
+    @max_turns = st[:turns] + ($builds[@build_key][:extra_turns] || 0) + @bonus_max_turns
+    @turns_left = @max_turns
     @bg_tint = st[:bg_tint]
 
     @discards_since_drop = 0
     @enemy_tile = nil
-    @enemy_tile_timer = 0
 
     start_new_hand
     @phase = :battle
@@ -1437,7 +1434,6 @@ class GameScene
     @riichi = false
     @riichi_turns = 0
     @enemy_tile = nil
-    @enemy_tile_timer = 0
 
     # Dora indicators (1 + extra_doras)
     @dora_indicators = []
@@ -1501,16 +1497,26 @@ class GameScene
   end
 
   def can_ron_now?
-    @phase == :battle && !@enemy_tile.nil? && @enemy_tile_timer > 0 && arr_has?(@current_waits, @enemy_tile[:id])
+    @phase == :battle && !@enemy_tile.nil? && arr_has?(@current_waits, @enemy_tile[:id])
   end
 
   def can_declare_riichi?
-    @phase == :battle && !@riichi && !@tenpai_discards.empty?
+    @phase == :battle && !@riichi && !@tenpai_discards.empty? && @turns_left > 0
   end
 
   def discard_at(idx, declare_riichi = false)
     return unless @phase == :battle
     return if idx < 0 || idx >= @hand.size
+
+    # At 0 turns left (Haitei/Houtei last chance): prevent accidental discard if win is available
+    if @turns_left <= 0
+      if !@bot.active? && (can_ron_now? || can_tsumo_now?)
+        sfx(:select, -1, 0.7)
+        return
+      end
+      trigger_out_of_turns!
+      return
+    end
 
     # If already in Riichi, force discarding drawn tile (slot 7)
     idx = @hand.size - 1 if @riichi
@@ -1518,6 +1524,13 @@ class GameScene
     tile = @hand.delete_at(idx)
     @river << tile
     @river.shift if @river.size > 12
+
+    # Consume 1 turn (unless god mode)
+    unless $cfg[:god]
+      @turns_left -= 1
+      @turns_left = 0 if @turns_left < 0
+    end
+    @total_turns_used += 1
 
     # Sort remaining 7 tiles
     @hand.sort_by! { |t| t[:id] * 2 + (t[:red] ? 1 : 0) }
@@ -1529,11 +1542,16 @@ class GameScene
         @riichi = true
         @riichi_turns = 0
         @total_riichis += 1
+        rt_bonus = $builds[@build_key][:riichi_turn_bonus] || 0
+        if rt_bonus > 0
+          @turns_left += rt_bonus
+          @fx.float_text(68, 36, "+#{rt_bonus} TURNS", 12, 8)
+        end
         sfx(:riichi, -1, 0.9)
         @fx.trigger_flash(6, 12)
         @fx.burst(68, 80, 12, 16, 2.5)
         @fx.float_text(68, 52, "RIICHI!", 12, 16)
-        trace_event(:riichi, { stage: @stage, waits: waits.size })
+        trace_event(:riichi, { stage: @stage, waits: waits.size, turns_left: @turns_left })
       end
     elsif @riichi
       @riichi_turns += 1
@@ -1541,21 +1559,16 @@ class GameScene
 
     sfx(:tile_click, -1, 0.75)
 
-    # Advance enemy ATB on discard (anti-mash pressure!)
-    tick = @riichi ? $cfg[:riichi_discard_tick] : $cfg[:discard_atb_tick]
-    @enemy_atb += tick * $builds[@build_key][:atb_mult]
-
     # Reshuffle wall if low
     if @deck.size < 4
       @deck = build_deck
     end
 
-    # Enemy occasionally drops a tile -> Ron opportunity!
+    # Enemy drops a tile -> Ron opportunity stays open until next discard!
     @discards_since_drop += 1
     if @discards_since_drop >= $cfg[:enemy_drop_every]
       @discards_since_drop = 0
       @enemy_tile = @deck.pop
-      @enemy_tile_timer = $cfg[:ron_window_frames]
     end
 
     # Draw new tile into slot 7
@@ -1565,6 +1578,9 @@ class GameScene
 
     if can_ron_now? || can_tsumo_now?
       sfx(:tsumo, -1, 0.85)
+    elsif @turns_left <= 0
+      # No turns left and cannot win on the final draw -> Out of Turns!
+      trigger_out_of_turns!
     end
   end
 
@@ -1600,26 +1616,16 @@ class GameScene
     dmg = (dmg * $cfg[:riichi_dmg_mult]).to_i if @riichi && !yakuman
     dmg = (dmg * $cfg[:ron_dmg_mult]).to_i if is_ron && !yakuman
 
-    # Apply damage & ATB pushback/stun
+    # Apply damage
     @enemy_hp -= dmg
     @enemy_hp = 0 if @enemy_hp < 0
 
-    # Build win-heal perk (e.g. Swift Fan / Dragon Seal drain)
-    w_heal = $builds[@build_key][:win_heal] || 0
-    if w_heal > 0 && @hp > 0
-      @hp = [@hp + w_heal, @max_hp].min
-      @fx.float_text(68, 42, "+#{w_heal}HP", 11, 8)
-    end
-
     if is_ron
-      @enemy_atb -= @enemy_atb_max * $cfg[:ron_atb_stun]
       @total_rons += 1
-      trace_event(:ron, { stage: @stage, han: han, dmg: dmg })
+      trace_event(:ron, { stage: @stage, han: han, dmg: dmg, turns_left: @turns_left })
     else
-      @enemy_atb -= @enemy_atb_max * $cfg[:tsumo_atb_push]
-      trace_event(:tsumo, { stage: @stage, han: han, dmg: dmg })
+      trace_event(:tsumo, { stage: @stage, han: han, dmg: dmg, turns_left: @turns_left })
     end
-    @enemy_atb = 0.0 if @enemy_atb < 0.0
 
     @total_wins += 1
     @total_han += han
@@ -1657,17 +1663,20 @@ class GameScene
 
     if @enemy_hp <= 0
       @total_kills += 1
-      @score += @stage * 300
+      @total_turns_saved += @turns_left
+      turn_bonus = @turns_left * $cfg[:turn_clear_score]
+      @score += @stage * 300 + turn_bonus
       @fx.burst(392, 82, 11, 24, 3.6)
+      @fx.float_text(68, 42, "+#{turn_bonus} BONUS!", 10, 8) if turn_bonus > 0
       sfx(:enemy_hit, -1, 0.9)
-      trace_event(:kill, { stage: @stage, score: @score })
+      trace_event(:kill, { stage: @stage, score: @score, turns_left: @turns_left })
 
       if @stage >= 5
         @cleared_all = true
         @phase = :victory
         save_records!
         sfx(:clear, -1, 1.0)
-        trace_event(:clear, { score: @score, hp: @hp, wins: @total_wins })
+        trace_event(:clear, { score: @score, turns_saved: @total_turns_saved, wins: @total_wins })
       else
         setup_rewards
         @phase = :reward
@@ -1675,23 +1684,34 @@ class GameScene
         sfx(:clear, -1, 0.85)
       end
     else
-      # Continue battle with a fresh hand!
-      start_new_hand
+      # Turn bonus on win (build bonus + Ron counter bonus)
+      t_gain = ($builds[@build_key][:win_turn_bonus] || 0) + (is_ron ? $cfg[:ron_turn_bonus] : 0)
+      if t_gain > 0
+        @turns_left += t_gain
+        @fx.float_text(68, 42, "+#{t_gain} TURNS", 11, 8)
+      end
+
+      if @turns_left <= 0
+        trigger_out_of_turns!
+      else
+        # Continue battle with a fresh hand!
+        start_new_hand
+      end
     end
   end
 
   def setup_rewards
     b = $builds[@build_key]
     @rewards = [
-      { id: :red_tiles, title: "RED INFUSION", jp: "赤牌化 (+2枚)", desc: "+2 RED DORA & HEAL 28", col: 8 },
-      { id: :charm_up,  title: "CHARM LV+#{@charm_lv + 1}", jp: "#{b[:jp]} 強化", desc: "+1 CHARM HAN & HEAL 22", col: 10 },
-      { id: :dora_plus, title: "DORA SHRINE", jp: "ドラ増設＆回復", desc: "+1 EXTRA DORA & HEAL 36", col: 12 }
+      { id: :red_tiles,   title: "RED INFUSION",     jp: "赤牌化 (+2枚)",  desc: "+2 RED DORA & +2 TURNS", col: 8 },
+      { id: :charm_up,    title: "CHARM LV+#{@charm_lv + 1}", jp: "#{b[:jp]} 強化", desc: "+1 CHARM HAN & +2 TURNS", col: 10 },
+      { id: :extra_turns, title: "TIME SANDS",       jp: "手数増設＆ドラ", desc: "+6 MAX TURNS & +1 DORA", col: 12 }
     ]
   end
 
   def best_reward_for_build
-    return 1 if @hp > 60 && @charm_lv < 3
-    return 2 if @hp <= 50
+    return 1 if @charm_lv < 3 && @stage <= 2
+    return 2 if @turns_left <= 6
     @build_key == :speed ? 0 : (@build_key == :flush ? 1 : 2)
   end
 
@@ -1702,13 +1722,13 @@ class GameScene
 
     if r[:id] == :red_tiles
       @extra_reds += 2
-      @hp = [@hp + 28, @max_hp].min
+      @bonus_max_turns += 2
     elsif r[:id] == :charm_up
       @charm_lv += 1
-      @hp = [@hp + 22, @max_hp].min
+      @bonus_max_turns += 2
     else
+      @bonus_max_turns += 6
       @extra_doras += 1
-      @hp = [@hp + 36, @max_hp].min
     end
 
     sfx(:riichi, -1, 0.85)
@@ -1717,34 +1737,19 @@ class GameScene
     play_stage_music
   end
 
-  def enemy_attack!
-    @enemy_atb = 0.0
+  def trigger_out_of_turns!
+    return if @phase == :gameover
     @enemy_lunge = 14
     @hero_flash = 14
-    dmg = @enemy_atk
-    if @riichi
-      dmg = (dmg * $builds[@build_key][:riichi_shield]).to_i
-      dmg = 1 if dmg < 1
-    end
-    dmg = 0 if $cfg[:god]
-
-    @hp -= dmg
-    @hp = 0 if @hp < 0
-    @total_hits += 1
-    sfx(:player_hit, -1, 0.9)
-    @fx.trigger_hitstop(4)
-    @fx.trigger_shake(8, 4)
-    @fx.trigger_flash(5, 8)
-    @fx.burst(68, 86, 8, 14, 2.8)
-    @fx.float_text(68, 52, "-#{dmg}", 8, 16)
-    trace_event(:hit, { stage: @stage, hp: @hp, dmg: dmg })
-
-    if @hp <= 0
-      @phase = :gameover
-      save_records!
-      sfx(:gameover, -1, 0.95)
-      trace_event(:dead, { stage: @stage, frame: @frame, score: @score })
-    end
+    @phase = :gameover
+    save_records!
+    sfx(:gameover, -1, 0.95)
+    @fx.trigger_hitstop(6)
+    @fx.trigger_shake(10, 5)
+    @fx.trigger_flash(6, 8)
+    @fx.burst(68, 86, 8, 18, 3.0)
+    @fx.float_text(68, 52, "OUT OF TURNS!", 8, 8)
+    trace_event(:dead, { stage: @stage, frame: @frame, score: @score, enemy_hp: @enemy_hp })
   end
 
   def save_records!
@@ -1775,21 +1780,10 @@ class GameScene
       end
     end
 
-    # Hitstop freezes combat timers while keeping effects snappy
+    # Hitstop freezes combat input while keeping effects snappy
     return if @fx.hitstop > 0
 
     if @phase == :battle
-      @enemy_atb += @enemy_atb_spd
-      if @enemy_tile_timer > 0
-        @enemy_tile_timer -= 1
-        @enemy_tile = nil if @enemy_tile_timer == 0
-      end
-
-      if @enemy_atb >= @enemy_atb_max
-        enemy_attack!
-        return if @phase == :gameover
-      end
-
       if @bot.active?
         @bot.update(self)
       else
@@ -1821,7 +1815,7 @@ class GameScene
       end
     end
 
-    trace({ stage: @stage, hp: @hp, enemy_hp: @enemy_hp, score: @score, wins: @total_wins })
+    trace({ stage: @stage, turns_left: @turns_left, enemy_hp: @enemy_hp, score: @score, wins: @total_wins })
   end
 
   def update_battle_input
@@ -1990,13 +1984,24 @@ class GameScene
     if @hero_flash == 0 || (@hero_flash % 4) < 2
       spr(:hero, hx, hy, false, nil, 0.0, 1.5)
     end
-    # Player HP Bar
-    print_text("HP #{@hp}/#{@max_hp}", 64, 114, 7, 8, 1.0, :center, 0)
+    # Player Remaining Turns Gauge
+    low_t = (@turns_left <= 3)
+    if @turns_left == 0 && (can_ron_now? || can_tsumo_now?)
+      t_lbl = "LAST CHANCE!"
+      t_lbl_col = ((@frame % 12) < 6) ? 10 : 8
+    else
+      t_lbl = "TURNS #{@turns_left}/#{@max_turns}"
+      t_lbl_col = low_t ? (((@frame % 14) < 7) ? 8 : 10) : 7
+    end
+    print_text(t_lbl, 64, 114, t_lbl_col, 8, 1.0, :center, 0)
     rectfill(20, 126, 88, 10, 0)
-    hp_w = ((@hp.to_f / @max_hp) * 86).to_i
-    hp_col = @hp > 35 ? 11 : (@hp > 18 ? 9 : 8)
-    rectfill(21, 127, hp_w, 8, hp_col)
-    rect(20, 126, 88, 10, 7)
+    t_ratio = @turns_left.to_f / @max_turns
+    t_ratio = 1.0 if t_ratio > 1.0
+    t_ratio = 0.0 if t_ratio < 0.0
+    t_w = (t_ratio * 86).to_i
+    t_col = @turns_left > 6 ? 11 : (@turns_left > 3 ? 9 : 8)
+    rectfill(21, 127, t_w, 8, t_col)
+    rect(20, 126, 88, 10, low_t ? 10 : 7)
 
     # River (discarded tiles in center table)
     print_text("RIVER", 132, 35, 6, 8)
@@ -2035,15 +2040,13 @@ class GameScene
     rect(350, 41, 108, 10, 7)
     print_text("#{@enemy_hp}/#{@enemy_max_hp}", 404, 42, 7, 8, 1.0, :center)
 
-    # Enemy ATB Gauge
-    atb_ratio = @enemy_atb / @enemy_atb_max
-    atb_ratio = 1.0 if atb_ratio > 1.0
-    warn = atb_ratio >= 0.75
-    print_text(warn ? "ATTACK SOON!" : "ENEMY ATB", 404, 114, warn ? 8 : 6, 8, 1.0, :center, 0)
-    rectfill(350, 126, 108, 10, 0)
-    atb_w = (atb_ratio * 106).to_i
-    rectfill(351, 127, atb_w, 8, warn ? (((@frame % 12) < 6) ? 8 : 10) : 9)
-    rect(350, 126, 108, 10, 7)
+    # Enemy Info / Turn-Limit Plate (replaces real-time ATB gauge)
+    print_text(@enemy_jp, 404, 114, 15, 8, 1.0, :center, 0)
+    rectfill(350, 126, 108, 10, 0, 0.8)
+    rect(350, 126, 108, 10, @turns_left <= 3 ? 8 : 9)
+    sub_txt = @turns_left <= 3 ? "FINISH IN #{@turns_left}T!" : "WIN:+T / NO TIMER"
+    sub_col = @turns_left <= 3 ? (((@frame % 12) < 6) ? 8 : 10) : 6
+    print_text(sub_txt, 404, 127, sub_col, 8, 1.0, :center)
   end
 
   def draw_action_bar
@@ -2068,8 +2071,9 @@ class GameScene
       print_text("TAP TILE OR Z TO DISCARD", 16, 161, 6, 8, 1.0, :left, 0)
     end
 
-    # Wall count center
-    print_text("WALL:#{@deck.size}", 262, 161, 6, 8, 1.0, :center, 0)
+    # Remaining turns highlight center
+    t_col = @turns_left <= 3 ? 8 : 10
+    print_text("LEFT:#{@turns_left}T", 268, 161, t_col, 8, 1.0, :center, 0)
 
     # Right button: RIICHI
     if @riichi
@@ -2145,10 +2149,10 @@ class GameScene
   def draw_end_overlay
     rectfill(0, 0, 480, 270, 0, 0.82)
     is_win = (@phase == :victory)
-    print_text(is_win ? "DUNGEON CONQUERED!" : "DEFEATED...", 240, 44, is_win ? 10 : 8, 16, 1.0, :center, 0)
+    print_text(is_win ? "DUNGEON CONQUERED!" : "OUT OF TURNS...", 240, 44, is_win ? 10 : 8, 16, 1.0, :center, 0)
     print_text("SCORE: #{@score}   STAGE: #{@stage}/5", 240, 84, 7, 8, 1.0, :center, 0)
     print_text("WINS: #{@total_wins}   RONS: #{@total_rons}   YAKUMAN: #{@total_yakumans}", 240, 106, 11, 8, 1.0, :center, 0)
-    print_text("RIICHIS: #{@total_riichis}   HITS TAKEN: #{@total_hits}", 240, 126, 15, 8, 1.0, :center, 0)
+    print_text("RIICHIS: #{@total_riichis}   TURNS SAVED: #{@total_turns_saved}", 240, 126, 15, 8, 1.0, :center, 0)
 
     rectfill(100, 198, 130, 28, 3)
     rect(100, 198, 130, 28, 10, 2)
