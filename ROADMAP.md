@@ -182,5 +182,5 @@ Phase 6（`docs/engine_feedback_phase6.md`）および Phase 6.1（`docs/engine_
 
 | No. | Status | File | タイトル & コンセプト | 解像度 | 自律チューニング検証軸・サウンド個性・設計メモ |
 | :---: | :---: | :--- | :--- | :---: | :--- |
-| 77 | [ ] | `games/77_tenpai_dungeon.rb` | **TENPAI DUNGEON** — スピード麻雀の手牌構築と役コンボで魔物を撃破する1人麻雀ローグライト | 480x270 | クラスベースシーン構成、`uk_verify_once(scene)` でアガリ判定（面子分解）・役計算の単体自動検証、`build=` 引数×`--seeds 1..20 --jobs auto --stop-on-event clear,dead` によるお守りビルド間勝率均衡、戦闘後3択（ドラ/赤牌化・お守り強化）、`--capture-on ron,yakuman,clear` 自動撮影、マウス/スマホタップ完全操作＋キーボード両対応、和風ジャズ/東洋ファンク4ch BGM＆ツモ/打牌/ロン `@SFX`、タップ `[ AUTO DEMO ]`・`save_set` 実装予定 |
+| 77 | [x] | `games/77_tenpai_dungeon.rb` | **TENPAI DUNGEON** — スピード麻雀の手牌構築と役コンボで魔物を撃破する1人麻雀ローグライト | 480x270 | クラスベースシーン構成、`uk_verify_once(scene)` でアガリ判定（面子分解）・役計算11項目自動検証、`build=` 引数×`--seeds 1..20 --jobs auto --stop-on-event clear,dead` による3種お守りビルド間バランス調整、戦闘後3択（赤牌化・お守り強化・ドラ増設）、`--capture-on ron,yakuman,clear` 自動撮影、マウス/スマホタップ完全操作＋キーボード両対応、和風ジャズ/東洋ファンク4ch BGM＆10種 `@SFX`、タップ `[ AUTO DEMO ]`・`save_set` 実装 |
 
