@@ -1,6 +1,6 @@
-# Usakame Engine & mrubyedge 開発フィードバック・改善要望メモ（Phase 7: 77〜 最新自律フロー実戦編）
+# Usakame Engine & mrubyedge 開発フィードバック・改善要望メモ（Phase 7: 77〜80 最新自律フロー実戦編）
 
-Phase 6（[`engine_feedback_phase6.md`](engine_feedback_phase6.md)）および Phase 6.1（[`engine_feedback_phase6_1.md`](engine_feedback_phase6_1.md)）で整備された最新自律開発基盤（クラスベースシーン + 1引数 `uk_verify_once(scene)` / `uk_verify(scene)` / `check_balance(scene)`、`--jobs auto`、`--stop-on-event`、`time_to_first_death`、`--capture-on`＋`--capture-pad`）を、Phase 7 第1作 **No. 77 `TENPAI DUNGEON`**（`games/77_tenpai_dungeon.rb`）で初めて全面実戦投入した感想・知見・改善要望の記録です。
+Phase 6（[`engine_feedback_phase6.md`](engine_feedback_phase6.md)）および Phase 6.1（[`engine_feedback_phase6_1.md`](engine_feedback_phase6_1.md)）で整備された最新自律開発基盤（クラスベースシーン + 1引数 `uk_verify_once(scene)` / `uk_verify(scene)` / `check_balance(scene)`、`--jobs auto`、`--stop-on-event`、`time_to_first_death`、`--capture-on`＋`--capture-pad`）を、Phase 7 の **No. 77〜80**（`games/77_tenpai_dungeon.rb`、`games/78_shisen_blitz.rb`、`games/79_search_for_santa.rb`、`games/80_hiruka_and_witch.rb`）で連続実戦投入した感想・知見・改善要望の記録です。
 
 ---
 
@@ -63,3 +63,51 @@ Phase 6（[`engine_feedback_phase6.md`](engine_feedback_phase6.md)）および P
 5. **`docs/api.md` への `@MUSIC` MML 構文リファレンス追加**:
    - **発生状況**: `@MUSIC` ブロックで `ch0: T132 ... d5 8` と書いてしまい、コロンや音価スペースが想定と異なり拍数がズレた（既存作品 `71_recall_chakram.rb` を参照して `ch0 wave=pulse12 vol=4 T132 L8 O5 d8 ...` へ修正し解消）。
    - **要望**: `docs/api.md` のセクション 4.2 に `@MUSIC` の4ch記法サンプルと使用可能コマンド（`T`, `L`, `O`, `wave=`, `vol=`, 付点 `.`, 休符 `r`）の簡潔な一覧があると、新規制作時の試行錯誤がなくなる。
+
+---
+
+### 3.2 No. 78 `SHISEN BLITZ`（`games/78_shisen_blitz.rb`）制作時の詳細知見
+
+1. **`320×320` 正方形レイアウト（スマホ縦最適）＋ 大型 `34×34` 牌の操作性**:
+   - 従来の `480×270` ワイド画面ではなく、`320×320` 正方形（`scale: 2.0`）と `34×34` の大型牌を採用したことで、スマホ縦持ちでのタップ操作性と盤面視認性が大きく向上した（[HINT] / [SHUFFLE] ボタンやステージ継続コンティニュー・金銀銅メダル UI も無理なく配置）。
+2. **`uk_verify_once(scene)` での二角取りロジック＆全ステージ不変条件の網羅検証**:
+   - `ShisenEngine.find_path`（0〜2折れ・外周レーン・石ブロック遮断）、手詰まり検知（`find_all_pairs`）、全5ステージの盤面生成（偶数枚・初期手あり）、および金銀銅メダル判定 `evaluate_medal` を `uk_verify_once` 内で単体自動テストし、`uk check --strict` で起動時に保証できた。
+   - `polyline` + `blend(:add)` による3重発光経路演出、4ch中華ペンタトニック BGM（`:bgm_main` / `:bgm_pinch` の通常⇔ピンチ切替）＋コンボ音階上昇 `@SFX` も `uk sfx --check-only -q` で無音・音割れ・拍数ズレゼロを確認済み。
+3. **`scripts/verify_game.py` とのルール乖離の再発**:
+   - No. 77 に続き、`scripts/verify_game.py` の `FORBIDDEN_METHODS` が `Array#include?` / `shuffle` / `Hash#key?` 等を弾き続けるため、本作でも `arr_has?` / `shuffle_arr` のヘルパー再定義が必要になった（`strictForbidden=0` は達成したが、冗長なボイラープレートが残る）。
+
+---
+
+### 3.3 No. 79 `SEARCH FOR SANTA`（`games/79_search_for_santa.rb`）制作時の詳細知見
+
+1. **`uk_verify_once(scene)` による物理到達性の自動証明**:
+   - `player_jump_apex_y` と `santa_pos_at`（全5種軌道 × 左右2方向）を用い、すべてのサンタ軌道でジャンプ捕獲可能フレーム数が `catchable_frames >= 8` であることを `uk_verify_once(scene)` で数学的に自動検証できた。
+   - これにより、チューニング中に `jump_vy` や `gravity`・軌道式を変更しても「実は物理的に届かない軌道」が混入するのを完全に防止できた。
+2. **「連打禁止（着地時 44F 雪埋まり硬直）」の `bot=human` vs `idle`/`mash` 定量検証**:
+   - `--seeds 1..20 --jobs auto --stop-on-event clear,dead` による3回アブレーションで、`bot=idle` / `bot=mash` が 20/20 全滅・捕獲率 0% になる一方、`bot=human` が 1飛来あたり捕獲率 30%（平均約 3.3 回チャレンジ）となるバランスを数値で実証できた。
+3. **時間スケール引数 `santa_scale: arg(:santa_scale, 1.0)` の有用性**:
+   - 本番では 35〜55 秒間隔で飛来するレア遭遇イベント（サンタ飛来）を、検証や `--capture-on food_get,santa_spawn,catch_santa` 撮影時に短時間で再現できるよう `santa_scale` 引数を設けた。待機時間の長いゲームにおける `uk check` / `--strip` の実用的なパターンとして有効だった。
+
+---
+
+### 3.4 No. 80 `魔女とヒルカの旅`（`games/80_hiruka_and_witch.rb`）制作時の詳細知見
+
+1. **`phase: arg(:phase, :start)` による特定区間への直行テスト**:
+   - `:start | :sword | :shop | :silk_tut | :boss` の `arg(:phase, ...)` を設けたことで、道中〜ショップ〜シルクチュートリアル〜巨大フタビー戦を `uk check` や `--capture-on` で個別に素早く検証できた。
+2. **「ジャンプ斬り必須・地上素振り無効」の物理不変条件チェック**:
+   - `uk_verify_once(scene)` 内で、全3ステージの座標順序（`sword_x < shop_x < silk_tut_x < boss_arena_x`）に加え、巨大フタビー（`@SPRITE :futabi_giant 48x48 pal:3`）の「頭の二葉弱点」がジャンプ頂点付近の斬撃で到達可能（`slash_top_at_apex <= leaf_bottom - 12.0`）かつ地上素振りでは届かない（`standing_slash_top > leaf_bottom`）ことを起動時に自動検証できた。
+3. **同時長押し（`btn(1) && btn(2)`）と `BotInput` ボイラープレート**:
+   - 「地上 Z+X 同時長押し（`silk_cast_frames`＋`silk_hold_grace`）で魔女シルクを呼ぶ（ピンチ時回復／戦闘時レーザー／非ピンチ時は回数消費なしで攻略ヒント）」という複合入力を実装し、`uk browser --pad` のマルチタッチおよび `bot=human` での3面クリア率 75%（`idle`/`mash` は 20/20 全滅・`weak_hits=0`）まで追い込んだ。
+   - 一方、78・79・80 いずれでも `BotInput` / `BotController` クラス（`@cur` / `@prev` のエッジ検出 `down?` / `pressed?` ラッパー）を各ゲーム内で毎回スクラッチ実装しており、定型コードの重複が目立った。
+
+---
+
+## 4. Phase 7（77〜80）を通じた横展開・次期アクション
+
+1. **【最優先】`scripts/verify_game.py` の mrubyedge v2.2.0 (`ruby-compat`) 同期**:
+   - No. 77・78 の双方で `arr_has?` / `shuffle_arr` 等の回避実装が必要となったため、`FORBIDDEN_METHODS` から `Array#include?` / `shuffle` / `sample` / `Hash#key?` 等の実装済みメソッドを除外し、`AGENTS.md`・`docs/mrubyedge_api.md` と基準を一本化する。
+2. **`usakame-gamedev` スキルへの Phase 7 ベストプラクティス還元**:
+   - **物理到達性＋ルール単体テストの `uk_verify_once(scene)` テンプレート化**（77の役判定11項目、78の経路・盤面検証、79の軌道到達性、80の弱点ジャンプ到達性＆地上非到達性）。
+   - **直行・時間短縮引数の標準化**（`phase: arg(:phase, ...)`、`santa_scale` 等のデバッグ用タイムスケール、`--jobs auto` 並列競合を避ける直列実行ガイド）。
+3. **`BotInput` 共通パターンの整理（またはエンジン側テスト入力注入の検討）**:
+   - `bot=idle` / `mash` / `human` をクラスベースシーンで簡潔に書ける軽量ヘルパー／テンプレートをスキル・リファレンスに整備し、毎回 `down?` / `pressed?` を書き直す手間を削減する。
