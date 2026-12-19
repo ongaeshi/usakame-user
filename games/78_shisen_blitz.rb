@@ -2,18 +2,18 @@
 # 78. SHISEN BLITZ
 # ------------------------------------------------------------------------------
 # 光る二角取り経路とコンボタイマー・ドラ牌延長で駆け抜ける爽快・麻雀牌二角取り（四川省）
-# 480x270 / 1ファイル完結 / クラスベースシーン / 4ch中華ペンタトニックBGM / タップ完全対応
+# 320x320 正方形（スマホ縦最適） / 1ファイル完結 / クラスベースシーン / 4ch中華BGM / タップ完全対応
 #
 # 【操作方法】
 #   マウス / スマホタップ : 同じ牌を2枚タップして二角取り消去、[HINT]/[SHUFFLE]タップ
 #   ← / → / ↑ / ↓      : 盤面カーソル移動
-#   Z (ボタン1)         : 牌を選択 / 解除
+#   Z (ボタン1)         : 牌を選択 / 解除 / ステージ継続コンティニュー
 #   X (ボタン2)         : ヒント表示（時間コストあり）
 # ==============================================================================
 
 config(
-  width: 480,
-  height: 270,
+  width: 320,
+  height: 320,
   scale: 2.0,
   title: "78. SHISEN BLITZ",
   save_id: "shisen_blitz",
@@ -22,18 +22,18 @@ config(
 
 # --- Shallow Config & Balance Table ---
 $cfg = {
-  w: 480,
-  h: 270,
+  w: 320,
+  h: 320,
   scene: arg(:scene, :title),
   stage: arg(:stage, 1),
   bot: arg(:bot, :none),         # :none | :idle | :mash | :human
   god: arg(:god, false),
 
-  # Board geometry (10x6 max grid with crisp 32x31 tiles + outer routing margin)
-  tile_w: 32,
-  tile_h: 31,
-  board_top: 40,
-  board_cx: 240,
+  # Board geometry (8x6 max grid with large 34x34 tiles for mobile portrait tap!)
+  tile_w: 34,
+  tile_h: 34,
+  board_top: 56,
+  board_cx: 160,
 
   # Timing & Combo balance (60 FPS)
   base_time_sec: 18.0,
@@ -49,11 +49,13 @@ $cfg = {
   hint_cooldown_frames: 120,
   pinch_time_sec: 9.0,
 
-  # Scoring
+  # Scoring & Medal thresholds
   base_pair_score: 100,
   dora_score_mult: 3,
   stage_clear_time_mult: 80,
   all_clear_bonus: 3000,
+  gold_score_req: 55000,
+  silver_score_req: 35000,
 
   # Human-like bot parameters
   bot_scan_min: 11,              # Reaction delay (frames) before 1st tile pick
@@ -64,7 +66,7 @@ $cfg = {
   bot_dora_pref: 80              # % chance to prioritize a reachable dora pair
 }
 
-# 5 Stages with progressive board size & gimmicks
+# 5 Stages with progressive board size & gimmicks (max 8x6 = 92 pairs total)
 $stages = {
   1 => {
     name: "BAMBOO HALL",
@@ -105,28 +107,56 @@ $stages = {
   4 => {
     name: "IRON GATE",
     jp: "四ノ卓・石壁",
-    cols: 10,
-    rows: 5,
+    cols: 8,
+    rows: 6,
     gimmick: :normal,
     gimmick_label: "STONE WALL",
     time_sec: 19.5,
     dora_kinds: 2,
-    stones: [[5, 2], [6, 2], [5, 3], [6, 3], [5, 4], [6, 4]],
+    stones: [[4, 3], [5, 3], [4, 4], [5, 4]],
     bg_tint: "#3B314A"
   },
   5 => {
     name: "DRAGON PALACE",
     jp: "最終卓・龍宮",
-    cols: 10,
-    rows: 5,
+    cols: 8,
+    rows: 6,
     gimmick: :gravity,
     gimmick_label: "GRAV + STONE",
     time_sec: 18.5,
     dora_kinds: 2,
-    stones: [[3, 2], [8, 2], [3, 3], [8, 3], [5, 4], [6, 4]],
+    stones: [[3, 3], [6, 3], [3, 4], [6, 4]],
     bg_tint: "#1D2C58"
   }
 }
+
+# Medal evaluator (0: none, 1: bronze, 2: silver, 3: gold)
+def evaluate_medal(cleared_all, continues, score)
+  return 0 unless cleared_all
+  return 3 if continues == 0 && score >= $cfg[:gold_score_req]
+  return 2 if continues == 0 || (continues <= 1 && score >= $cfg[:silver_score_req])
+  1
+end
+
+def medal_name(rank)
+  return "GOLD MEDAL" if rank == 3
+  return "SILVER MEDAL" if rank == 2
+  return "BRONZE MEDAL" if rank == 1
+  "NONE"
+end
+
+def medal_color(rank)
+  return 10 if rank == 3
+  return 6 if rank == 2
+  return 9 if rank == 1
+  5
+end
+
+def medal_sprite(rank)
+  return :medal_gold if rank == 3
+  return :medal_silver if rank == 2
+  :medal_bronze
+end
 
 # --- Portable Array Helpers (mrubyedge safe) ---
 def arr_has?(arr, val)
@@ -970,6 +1000,7 @@ class TitleScene
     @cursor = 0
     @best_score = save_get(:best_score, 0).to_i
     @best_stage = save_get(:best_stage, 0).to_i
+    @best_medal = save_get(:best_medal, 0).to_i
     music(:bgm_main, 0.5)
   end
 
@@ -994,14 +1025,14 @@ class TitleScene
     if btnp(:mouse_l)
       mx = mouse_x
       my = mouse_y
-      # [ PLAY ] button: x=92..232, y=184..216
-      if mx >= 92 && mx <= 232 && my >= 184 && my <= 216
+      # [ PLAY ] button: x=24..152, y=214..252
+      if mx >= 24 && mx <= 152 && my >= 214 && my <= 252
         sfx(:dora_match)
         run GameScene.new(1, :none)
         return
       end
-      # [ AUTO DEMO ] button: x=248..388, y=184..216
-      if mx >= 248 && mx <= 388 && my >= 184 && my <= 216
+      # [ AUTO DEMO ] button: x=168..296, y=214..252
+      if mx >= 168 && mx <= 296 && my >= 214 && my <= 252
         sfx(:dora_match)
         run GameScene.new(1, :human, true)
         return
@@ -1013,53 +1044,59 @@ class TitleScene
     cls(1)
     bg(:cave, tint: "#164A3E", dim: 0.48)
 
-    # Decorative Mahjong table border
-    rect(10, 10, 460, 250, 9, 2)
-    rect(14, 14, 452, 242, 10, 1)
+    # Decorative Mahjong table border (320x320 square)
+    rect(8, 8, 304, 304, 9, 2)
+    rect(12, 12, 296, 296, 10, 1)
 
-    # Emblem & Decorative floating tiles
-    spr(:dragon_emblem, 224, 24)
-    sample_ids = [0, 8, 9, 18, 27, 32, 33]
+    # Emblem & Title Banner
+    spr(:dragon_emblem, 144, 22)
+    print_text("SHISEN BLITZ", 160, 62, 10, 24, 1.0, :center, 0)
+    print_text("光速・麻雀二角取り ＆ ドラ牌延長", 160, 92, 7, 8, 1.0, :center, 0)
+
+    # Decorative floating tiles (5 crisp 34x34 tiles)
+    sample_ids = [0, 9, 18, 27, 33]
     sample_ids.each_with_index do |tid, i|
-      tx = 64 + i * 54
-      ty = 122 + (Math.sin((@tick * 0.06) + i * 0.8) * 4).to_i
-      TileDrawer.draw_tile(tid, tx, ty, 28, 30, { dora: (tid == 33 || tid == 0), frame: @tick })
+      tx = 39 + i * 52
+      ty = 118 + (Math.sin((@tick * 0.06) + i * 0.8) * 4).to_i
+      TileDrawer.draw_tile(tid, tx, ty, 34, 34, { dora: (tid == 33 || tid == 0), frame: @tick })
     end
 
-    # Glowing demo laser connecting two sample tiles
+    # Glowing demo laser connecting left & right sample tiles
     if (@tick % 90) < 40
       al = 1.0 - ((@tick % 90) / 40.0)
       blend(:add)
-      pts = [[78, 137], [78, 114], [402, 114], [402, 137]]
+      pts = [[56, 135], [56, 109], [264, 109], [264, 135]]
       polyline(pts, 10, 5, al * 0.5)
       polyline(pts, 7, 1, al)
       blend(:normal)
     end
 
-    # Title Banner
-    print_text("SHISEN BLITZ", 240, 62, 10, 24, 1.0, :center, 0)
-    print_text("光速・麻雀二角取り ＆ ドラ牌タイム延長", 240, 92, 7, 8, 1.0, :center, 0)
-
-    # Best Record
-    if @best_score > 0
-      print_text("BEST: #{@best_score}  (STAGE #{@best_stage}/5)", 240, 162, 11, 8, 1.0, :center, 0)
+    # Best Record & Earned Medal Badge
+    if @best_medal > 0
+      spr(medal_sprite(@best_medal), 84, 164)
+      print_text(medal_name(@best_medal), 170, 168, medal_color(@best_medal), 8, 1.0, :center, 0)
+      print_text("BEST: #{@best_score} (STG #{@best_stage}/5)", 160, 186, 11, 8, 1.0, :center, 0)
+    elsif @best_score > 0
+      print_text("BEST: #{@best_score}  (STAGE #{@best_stage}/5)", 160, 174, 11, 8, 1.0, :center, 0)
+      print_text("CLEAR ALL 5 FOR GOLD/SILVER/BRONZE!", 160, 190, 15, 8, 1.0, :center)
     else
-      print_text("MATCH PAIRS IN <= 2 TURNS! DORA EXTENDS TIME!", 240, 162, 15, 8, 1.0, :center, 0)
+      print_text("MATCH PAIRS IN <= 2 TURNS!", 160, 172, 15, 8, 1.0, :center, 0)
+      print_text("DORA EXTENDS TIME! AIM FOR GOLD!", 160, 188, 10, 8, 1.0, :center)
     end
 
-    # [ PLAY ] & [ AUTO DEMO ] Tap Buttons
+    # Large Mobile-Friendly [ PLAY ] & [ AUTO DEMO ] Tap Buttons
     pulse_col = (@tick % 40) < 30 ? 10 : 7
-    rectfill(92, 184, 140, 32, @cursor == 0 ? 3 : 1)
-    rect(92, 184, 140, 32, @cursor == 0 ? pulse_col : 6, 2)
-    print_text("[ PLAY ]", 162, 196, 7, 8, 1.0, :center, 0)
+    rectfill(24, 214, 128, 38, @cursor == 0 ? 3 : 1)
+    rect(24, 214, 128, 38, @cursor == 0 ? pulse_col : 6, 2)
+    print_text("[ PLAY ]", 88, 229, 7, 8, 1.0, :center, 0)
 
-    rectfill(248, 184, 140, 32, @cursor == 1 ? 2 : 1)
-    rect(248, 184, 140, 32, @cursor == 1 ? pulse_col : 6, 2)
-    print_text("[ AUTO DEMO ]", 318, 196, 7, 8, 1.0, :center, 0)
+    rectfill(168, 214, 128, 38, @cursor == 1 ? 2 : 1)
+    rect(168, 214, 128, 38, @cursor == 1 ? pulse_col : 6, 2)
+    print_text("[ AUTO DEMO ]", 232, 229, 7, 8, 1.0, :center, 0)
 
-    # High-duty-cycle prompt (never disappears for long during screenshot)
+    # High-duty-cycle prompt
     p_col = (@tick % 40) < 30 ? 10 : 6
-    print_text("TAP BUTTON OR PRESS Z TO START", 240, 232, p_col, 8, 1.0, :center, 0)
+    print_text("TAP BUTTON OR PRESS Z TO START", 160, 272, p_col, 8, 1.0, :center, 0)
   end
 end
 
@@ -1070,6 +1107,7 @@ class GameScene
   attr_reader :stage, :phase, :score, :combo, :max_combo, :time_left, :max_time
   attr_reader :pairs_matched, :dora_matches, :misses, :shuffles, :stages_cleared
   attr_reader :cleared_all, :frame, :grid, :cols, :rows, :dora_ids, :selected, :cached_pairs
+  attr_reader :continues, :medal_rank
 
   def initialize(start_stage = 1, bot_mode = :none, is_demo = false)
     @stage = start_stage
@@ -1080,6 +1118,9 @@ class GameScene
     @fx = EffectSystem.new
 
     @score = 0
+    @stage_start_score = 0
+    @continues = 0
+    @medal_rank = 0
     @combo = 0
     @max_combo = 0
     @combo_timer = 0
@@ -1100,16 +1141,17 @@ class GameScene
     @dead_logged = false
     @clear_logged = false
 
-    setup_stage(@stage)
+    setup_stage(@stage, false)
     music(:bgm_main, 0.55)
   end
 
-  def setup_stage(st)
+  def setup_stage(st, is_continue = false)
     @stage = st
     @sdef = $stages[st]
     @cols = @sdef[:cols]
     @rows = @sdef[:rows]
     @gimmick = @sdef[:gimmick]
+    @stage_start_score = @score unless is_continue
 
     gen = ShisenEngine.generate_board(@sdef)
     @grid = gen[:grid]
@@ -1136,6 +1178,15 @@ class GameScene
     @cached_pairs = ShisenEngine.find_all_pairs(@grid, @cols, @rows)
     @bot.reset
     update_bgm_mood
+  end
+
+  def continue_current_stage
+    @continues += 1
+    @score = @stage_start_score
+    sfx(:dora_match)
+    setup_stage(@stage, true)
+    @fx.spawn_float("CONTINUE STG #{@stage}!", 160, 148, 10, 12)
+    trace_event(:continue, { stage: @stage, continues: @continues })
   end
 
   def cell_to_px(c, r)
@@ -1211,7 +1262,7 @@ class GameScene
 
     # Demo exit on corner tap or button 2
     if @is_demo
-      if btnp(2) || (btnp(:mouse_l) && mouse_x >= 380 && mouse_y <= 36)
+      if btnp(2) || (btnp(:mouse_l) && mouse_x >= 250 && mouse_y <= 28)
         sfx(:select)
         run TitleScene.new
         return
@@ -1226,7 +1277,7 @@ class GameScene
       @phase_timer -= 1
       if @phase_timer <= 0 || (!@is_demo && @bot_mode == :none && (btnp(1) || btnp(:mouse_l)))
         if @stage < 5
-          setup_stage(@stage + 1)
+          setup_stage(@stage + 1, false)
         else
           finish_victory
         end
@@ -1242,8 +1293,12 @@ class GameScene
       end
       if !@is_demo && @bot_mode == :none
         if btnp(1)
-          sfx(:dora_match)
-          run GameScene.new(1, :none)
+          if @phase == :gameover
+            continue_current_stage
+          else
+            sfx(:dora_match)
+            run GameScene.new(1, :none)
+          end
           return
         elsif btnp(2)
           sfx(:select)
@@ -1252,11 +1307,15 @@ class GameScene
         elsif btnp(:mouse_l)
           mx = mouse_x
           my = mouse_y
-          if mx >= 100 && mx <= 230 && my >= 198 && my <= 228
-            sfx(:dora_match)
-            run GameScene.new(1, :none)
+          if mx >= 20 && mx <= 154 && my >= 252 && my <= 288
+            if @phase == :gameover
+              continue_current_stage
+            else
+              sfx(:dora_match)
+              run GameScene.new(1, :none)
+            end
             return
-          elsif mx >= 250 && mx <= 380 && my >= 198 && my <= 228
+          elsif mx >= 166 && mx <= 300 && my >= 252 && my <= 288
             sfx(:select)
             run TitleScene.new
             return
@@ -1330,12 +1389,12 @@ class GameScene
     if btnp(:mouse_l)
       mx = mouse_x
       my = mouse_y
-      # Bottom action bar buttons (y: 238..264)
-      if my >= 238 && my <= 264
-        if mx >= 12 && mx <= 132
+      # Bottom action bar buttons (y: 286..316)
+      if my >= 286 && my <= 316
+        if mx >= 10 && mx <= 154
           use_hint
           return
-        elsif mx >= 142 && mx <= 268
+        elsif mx >= 166 && mx <= 310
           use_manual_shuffle
           return
         end
@@ -1441,7 +1500,7 @@ class GameScene
     end
 
     if @combo == $cfg[:fever_combo_threshold]
-      @fx.spawn_float("FEVER TIME!", 240, 128, 10, 16)
+      @fx.spawn_float("FEVER TIME!", 160, 152, 10, 16)
       sfx(:fever)
       trace_event(:combo5, { stage: @stage, score: @score })
     end
@@ -1463,7 +1522,7 @@ class GameScene
       @shuffles += 1
       @combo = 0
       @combo_timer = 0
-      @fx.spawn_float("DEADLOCK! AUTO SHUFFLE", 240, 130, 9, 8)
+      @fx.spawn_float("DEADLOCK! SHUFFLE", 160, 154, 9, 8)
       sfx(:shuffle)
       trace_event(:shuffle, { stage: @stage, auto: 1 })
     end
@@ -1495,7 +1554,7 @@ class GameScene
       @time_left -= $cfg[:hint_time_penalty]
       @time_left = 0.1 if @time_left < 0.1
     end
-    @fx.spawn_float("HINT -#{$cfg[:hint_time_penalty]}s", 72, 224, 11, 8)
+    @fx.spawn_float("HINT -#{$cfg[:hint_time_penalty]}s", 82, 266, 11, 8)
     sfx(:hint)
   end
 
@@ -1511,7 +1570,7 @@ class GameScene
       @time_left -= $cfg[:shuffle_time_penalty]
       @time_left = 0.1 if @time_left < 0.1
     end
-    @fx.spawn_float("SHUFFLE -#{$cfg[:shuffle_time_penalty]}s", 205, 224, 9, 8)
+    @fx.spawn_float("SHUFFLE -#{$cfg[:shuffle_time_penalty]}s", 238, 266, 9, 8)
     sfx(:shuffle)
     trace_event(:shuffle, { stage: @stage, auto: 0 })
   end
@@ -1520,7 +1579,7 @@ class GameScene
     @stages_cleared += 1
     time_bonus = (@time_left * $cfg[:stage_clear_time_mult]).to_i
     @score += time_bonus
-    @fx.spawn_float("STAGE #{@stage} CLEAR! +#{time_bonus}", 240, 116, 10, 16)
+    @fx.spawn_float("STAGE #{@stage} CLEAR! +#{time_bonus}", 160, 146, 10, 12)
     @fx.trigger_flash(10, 11)
     sfx(:stage_clear)
     trace_event(:stage_clear, { stage: @stage, score: @score, time_bonus: time_bonus })
@@ -1536,13 +1595,14 @@ class GameScene
   def finish_victory
     @score += $cfg[:all_clear_bonus] unless @cleared_all
     @cleared_all = true
+    @medal_rank = evaluate_medal(true, @continues, @score)
     @phase = :victory
     @phase_timer = 0
     save_records
     sfx(:victory)
     unless @clear_logged
       @clear_logged = true
-      trace_event(:clear, { score: @score, max_combo: @max_combo, dora: @dora_matches })
+      trace_event(:clear, { score: @score, max_combo: @max_combo, dora: @dora_matches, medal: @medal_rank })
     end
   end
 
@@ -1563,6 +1623,10 @@ class GameScene
     save_set(:best_score, @score) if @score > prev_score
     prev_stage = save_get(:best_stage, 0).to_i
     save_set(:best_stage, @stages_cleared) if @stages_cleared > prev_stage
+    if @medal_rank > 0
+      prev_medal = save_get(:best_medal, 0).to_i
+      save_set(:best_medal, @medal_rank) if @medal_rank > prev_medal
+    end
   end
 
   def draw
@@ -1631,102 +1695,127 @@ class GameScene
   end
 
   def draw_hud
-    rectfill(0, 0, 480, 34, 0, 0.84)
-    line(0, 34, 480, 34, 9)
+    rectfill(0, 0, 320, 48, 0, 0.86)
+    line(0, 48, 320, 48, 9)
 
-    # Left: Stage & Gimmick
-    print_text("STG #{@stage}/5", 8, 4, 10, 8, 1.0, :left, 0)
-    print_text(@sdef[:gimmick_label], 8, 18, 11, 8)
+    # Row 1 (y: 4..18): Stage & Gimmick (left) + Score or Demo Exit (right)
+    print_text("STG #{@stage}/5  #{@sdef[:gimmick_label]}", 8, 5, 10, 8, 1.0, :left, 0)
+    if @is_demo
+      rectfill(254, 3, 60, 18, 2)
+      rect(254, 3, 60, 18, 10)
+      print_text("EXIT", 284, 8, 10, 8, 1.0, :center)
+    else
+      print_text("SCORE #{@score}", 312, 5, 7, 8, 1.0, :right, 0)
+    end
 
-    # Center: Time Bar + Combo Meter
+    # Row 2 (y: 20..44): Time Bar (left) + Combo (center) + Dora Icons (right)
     pinch = (@time_left <= $cfg[:pinch_time_sec])
     t_str = format("TIME %04.1fs", @time_left)
     t_col = pinch ? ((@frame % 16) < 10 ? 8 : 10) : 7
-    print_text(t_str, 166, 4, t_col, 8, 1.0, :center, 0)
+    print_text(t_str, 8, 20, t_col, 8, 1.0, :left, 0)
 
-    rectfill(104, 16, 124, 12, 1)
+    rectfill(8, 31, 124, 11, 1)
     tr = @time_left / @max_time
     tr = 0.0 if tr < 0.0
     tr = 1.0 if tr > 1.0
-    bar_col = pinch ? 8 : (@time_left < 28.0 ? 9 : 11)
-    rectfill(105, 17, (tr * 122).to_i, 10, bar_col)
-    rect(104, 16, 124, 12, pinch ? 10 : 7)
+    bar_col = pinch ? 8 : (@time_left < 16.0 ? 9 : 11)
+    rectfill(9, 32, (tr * 122).to_i, 9, bar_col)
+    rect(8, 31, 124, 11, pinch ? 10 : 7)
 
-    # Combo Display
+    # Combo Meter
     if @combo >= 2
       c_col = @combo >= $cfg[:fever_combo_threshold] ? 10 : 12
       c_lbl = @combo >= $cfg[:fever_combo_threshold] ? "FEVER x#{@combo}" : "COMBO x#{@combo}"
-      print_text(c_lbl, 274, 4, c_col, 8, 1.0, :center, 0)
+      print_text(c_lbl, 178, 20, c_col, 8, 1.0, :center, 0)
       cr = @combo_timer.to_f / $cfg[:combo_window_frames]
-      rectfill(238, 17, 72, 8, 1)
-      rectfill(239, 18, (cr * 70).to_i, 6, c_col)
-      rect(238, 17, 72, 8, 7)
+      rectfill(142, 32, 72, 9, 1)
+      rectfill(143, 33, (cr * 70).to_i, 7, c_col)
+      rect(142, 32, 72, 9, 7)
     else
-      print_text("COMBO x#{@combo}", 274, 12, 6, 8, 1.0, :center)
+      print_text("COMBO x#{@combo}", 178, 28, 6, 8, 1.0, :center)
     end
 
     # Dora Mini Icons
-    print_text("DORA", 322, 12, 10, 8)
+    print_text("DORA", 232, 29, 10, 8)
     @dora_ids.each_with_index do |did, idx|
-      TileDrawer.draw_mini_tile(did, 352 + idx * 18, 8)
-    end
-
-    # Right: Score or Demo Exit
-    if @is_demo
-      rectfill(408, 4, 68, 26, 2)
-      rect(408, 4, 68, 26, 10)
-      print_text("DEMO", 442, 7, 10, 8, 1.0, :center)
-      print_text("EXIT", 442, 18, 7, 8, 1.0, :center)
-    else
-      print_text("SCORE", 472, 4, 6, 8, 1.0, :right)
-      print_text("#{@score}", 472, 16, 10, 8, 1.0, :right, 0)
+      TileDrawer.draw_mini_tile(did, 268 + idx * 20, 24)
     end
   end
 
   def draw_bottom_bar
-    rectfill(0, 236, 480, 34, 0, 0.84)
-    line(0, 236, 480, 236, 5)
+    rectfill(0, 268, 320, 52, 0, 0.86)
+    line(0, 268, 320, 268, 5)
 
-    # [ HINT ] Button
-    h_ready = (@hint_cd <= 0 && !@cached_pairs.empty?)
-    rectfill(12, 240, 120, 24, h_ready ? 3 : 1)
-    rect(12, 240, 120, 24, h_ready ? 11 : 5)
-    print_text("HINT (X) -1.5s", 72, 248, h_ready ? 7 : 6, 8, 1.0, :center)
-
-    # [ SHUFFLE ] Button
-    rectfill(142, 240, 126, 24, 2)
-    rect(142, 240, 126, 24, 9)
-    print_text("SHUFFLE -3.0s", 205, 248, 7, 8, 1.0, :center)
-
-    # Live Counters
-    print_text("TILES: #{@tiles_left}/#{@total_tiles}", 342, 248, 7, 8, 1.0, :center)
+    # Row 1: Live Counters
+    print_text("TILES: #{@tiles_left}/#{@total_tiles}", 12, 273, 7, 8)
     p_col = @cached_pairs.size <= 2 ? 9 : 11
-    print_text("PAIRS: #{@cached_pairs.size}", 436, 248, p_col, 8, 1.0, :center)
+    print_text("PAIRS: #{@cached_pairs.size}", 160, 273, p_col, 8, 1.0, :center)
+    print_text("CONT: #{@continues}", 308, 273, @continues == 0 ? 11 : 9, 8, 1.0, :right)
+
+    # Row 2: Large Mobile Tap Buttons
+    h_ready = (@hint_cd <= 0 && !@cached_pairs.empty?)
+    rectfill(10, 286, 144, 28, h_ready ? 3 : 1)
+    rect(10, 286, 144, 28, h_ready ? 11 : 5, 2)
+    print_text("HINT (X) -1.5s", 82, 296, h_ready ? 7 : 6, 8, 1.0, :center, 0)
+
+    rectfill(166, 286, 144, 28, 2)
+    rect(166, 286, 144, 28, 9, 2)
+    print_text("SHUFFLE -3.0s", 238, 296, 7, 8, 1.0, :center, 0)
   end
 
   def draw_stage_clear_overlay
-    rectfill(96, 86, 288, 92, 0, 0.92)
-    rect(96, 86, 288, 92, 10, 2)
-    print_text("STAGE #{@stage} CLEARED!", 240, 100, 10, 16, 1.0, :center, 0)
-    print_text("#{@sdef[:name]}  COMPLETE", 240, 126, 11, 8, 1.0, :center)
-    print_text("NEXT: #{$stages[@stage + 1][:name]} (#{$stages[@stage + 1][:gimmick_label]})", 240, 148, 7, 8, 1.0, :center)
+    rectfill(24, 108, 272, 98, 0, 0.94)
+    rect(24, 108, 272, 98, 10, 2)
+    print_text("STAGE #{@stage} CLEARED!", 160, 122, 10, 16, 1.0, :center, 0)
+    print_text("#{@sdef[:name]}  COMPLETE", 160, 150, 11, 8, 1.0, :center)
+    print_text("NEXT: #{$stages[@stage + 1][:name]}", 160, 170, 7, 8, 1.0, :center)
+    print_text("(#{$stages[@stage + 1][:gimmick_label]})", 160, 184, 12, 8, 1.0, :center)
   end
 
   def draw_end_overlay
-    rectfill(0, 0, 480, 270, 0, 0.84)
+    rectfill(0, 0, 320, 320, 0, 0.86)
     is_win = (@phase == :victory)
-    print_text(is_win ? "ALL 5 STAGES CLEARED!" : "TIME UP!", 240, 42, is_win ? 10 : 8, 16, 1.0, :center, 0)
-    print_text("FINAL SCORE: #{@score}   STAGE: #{@stages_cleared}/5", 240, 84, 7, 8, 1.0, :center, 0)
-    print_text("PAIRS: #{@pairs_matched}   MAX COMBO: x#{@max_combo}   DORA: #{@dora_matches}", 240, 108, 11, 8, 1.0, :center, 0)
-    print_text("MISSES: #{@misses}   SHUFFLES: #{@shuffles}", 240, 130, 15, 8, 1.0, :center, 0)
 
-    rectfill(100, 198, 130, 30, 3)
-    rect(100, 198, 130, 30, 10, 2)
-    print_text("[ RETRY (Z) ]", 165, 209, 7, 8, 1.0, :center, 0)
+    if is_win
+      print_text("ALL 5 STAGES CLEARED!", 160, 24, 10, 16, 1.0, :center, 0)
 
-    rectfill(250, 198, 130, 30, 1)
-    rect(250, 198, 130, 30, 6, 2)
-    print_text("[ TITLE (X) ]", 315, 209, 7, 8, 1.0, :center, 0)
+      # Earned Medal Showcase (2x scale = 32x32)
+      m_col = medal_color(@medal_rank)
+      rectfill(52, 54, 216, 72, 1, 0.9)
+      rect(52, 54, 216, 72, m_col, 2)
+      spr_ext(medal_sprite(@medal_rank), 70, 74, 0, 2.0, 2.0)
+      print_text(medal_name(@medal_rank), 184, 68, m_col, 12, 1.0, :center, 0)
+      if @medal_rank == 3
+        print_text("PERFECT MASTER!", 184, 92, 7, 8, 1.0, :center)
+      elsif @medal_rank == 2
+        print_text("GOLD: 0 CONT & #{$cfg[:gold_score_req]}+", 184, 92, 15, 8, 1.0, :center)
+      else
+        print_text("SILVER: <=1 CONT & #{$cfg[:silver_score_req]}+", 184, 92, 15, 8, 1.0, :center)
+      end
+
+      print_text("SCORE: #{@score}", 160, 144, 10, 12, 1.0, :center, 0)
+      print_text("PAIRS: #{@pairs_matched}  MAX COMBO: x#{@max_combo}", 160, 168, 11, 8, 1.0, :center)
+      print_text("DORA: #{@dora_matches}  MISS: #{@misses}  CONT: #{@continues}", 160, 186, 7, 8, 1.0, :center)
+    else
+      print_text("TIME UP!", 160, 44, 8, 24, 1.0, :center, 0)
+      print_text("STAGE #{@stage}/5  (#{@sdef[:name]})", 160, 84, 10, 8, 1.0, :center, 0)
+      print_text("SCORE: #{@score}", 160, 112, 7, 12, 1.0, :center, 0)
+      print_text("PAIRS: #{@pairs_matched}  MAX COMBO: x#{@max_combo}", 160, 138, 11, 8, 1.0, :center)
+      print_text("DORA: #{@dora_matches}  MISS: #{@misses}  CONT: #{@continues}", 160, 156, 15, 8, 1.0, :center)
+      print_text("KEEP GOING FROM STAGE #{@stage}!", 160, 192, 11, 8, 1.0, :center, 0)
+      print_text("CLEAR ALL 5 TO EARN A MEDAL!", 160, 208, 10, 8, 1.0, :center)
+    end
+
+    # Left Button: CONTINUE (on gameover) / PLAY AGAIN (on victory)
+    rectfill(20, 252, 134, 36, 3)
+    rect(20, 252, 134, 36, 10, 2)
+    btn_lbl = is_win ? "PLAY AGAIN (Z)" : "CONTINUE (Z)"
+    print_text(btn_lbl, 87, 266, 7, 8, 1.0, :center, 0)
+
+    # Right Button: TITLE
+    rectfill(166, 252, 134, 36, 1)
+    rect(166, 252, 134, 36, 6, 2)
+    print_text("[ TITLE (X) ]", 233, 266, 7, 8, 1.0, :center, 0)
   end
 end
 
@@ -1800,6 +1889,13 @@ def uk_verify_once(scene)
     st += 1
   end
 
+  # 4. Validate medal evaluation rules
+  raise "Medal rule failed (not cleared)" unless evaluate_medal(false, 0, 99999) == 0
+  raise "Medal rule failed (gold)" unless evaluate_medal(true, 0, 60000) == 3
+  raise "Medal rule failed (silver 0-cont)" unless evaluate_medal(true, 0, 20000) == 2
+  raise "Medal rule failed (silver 1-cont)" unless evaluate_medal(true, 1, 40000) == 2
+  raise "Medal rule failed (bronze)" unless evaluate_medal(true, 2, 70000) == 1
+
   true
 end
 
@@ -1832,6 +1928,7 @@ def check_balance(scene)
     misses: scene.misses,
     shuffles: scene.shuffles,
     cleared: scene.cleared_all ? 1 : 0,
+    medal: scene.medal_rank,
     time_left_sec: (scene.time_left * 10).round / 10.0
   }
 end
@@ -1913,6 +2010,63 @@ A: #FFE854
 0655555555555510
 0511111111111110
 0000000000000000
+
+# --- Gold Medal (16x16) ---
+@SPRITE :medal_gold 16x16 pal:1
+....00000000....
+...0888228880...
+...0882222880...
+....00000000....
+...0099AA9900...
+..09AA7777AA90..
+.09A77AAAA77A90.
+.09A7AA77AA7A90.
+.09A7A7AA7A7A90.
+.09A7AA77AA7A90.
+.09A77AAAA77A90.
+..09AA9999AA90..
+...0099999900...
+.....000000.....
+................
+................
+
+# --- Silver Medal (16x16) ---
+@SPRITE :medal_silver 16x16 pal:1
+....00000000....
+...0111CC1110...
+...011CCCC110...
+....00000000....
+...0055665500...
+..056677776650..
+.05677666677650.
+.05676677667650.
+.05676766767650.
+.05676677667650.
+.05677666677650.
+..056655556650..
+...0055555500...
+.....000000.....
+................
+................
+
+# --- Bronze Medal (16x16) ---
+@SPRITE :medal_bronze 16x16 pal:1
+....00000000....
+...0333BB3330...
+...033BBBB330...
+....00000000....
+...0022442200...
+..024499994420..
+.02499444499420.
+.02494499449420.
+.02494944949420.
+.02494499449420.
+.02499444499420.
+..024422224420..
+...0022222200...
+.....000000.....
+................
+................
 
 # --- Custom SFX ---
 @SFX :select
