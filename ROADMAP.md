@@ -183,4 +183,5 @@ Phase 6（`docs/engine_feedback_phase6.md`）および Phase 6.1（`docs/engine_
 | No. | Status | File | タイトル & コンセプト | 解像度 | 自律チューニング検証軸・サウンド個性・設計メモ |
 | :---: | :---: | :--- | :--- | :---: | :--- |
 | 77 | [x] | `games/77_tenpai_dungeon.rb` | **TENPAI DUNGEON** — スピード麻雀の手牌構築と役コンボで魔物を撃破する1人麻雀ローグライト | 480x270 | クラスベースシーン構成、`uk_verify_once(scene)` でアガリ判定（面子分解）・役計算11項目自動検証、`build=` 引数×`--seeds 1..20 --jobs auto --stop-on-event clear,dead` による3種お守りビルド間バランス調整、戦闘後3択（赤牌化・お守り強化・ドラ増設）、`--capture-on ron,yakuman,clear` 自動撮影、マウス/スマホタップ完全操作＋キーボード両対応、和風ジャズ/東洋ファンク4ch BGM＆10種 `@SFX`、タップ `[ AUTO DEMO ]`・`save_set` 実装 |
+| 78 | [ ] | `games/78_shisen_blitz.rb` | **SHISEN BLITZ** — 光る二角取り経路とコンボタイマー・ドラ牌延長で駆け抜ける爽快・麻雀牌二角取り（四川省） | 480x270 | クラスベースシーン構成、`uk_verify_once(scene)` で二角取り経路探索（0〜2折れ判定）・盤面可解性＆手詰まり検知の単体自動検証、`bot=human` vs `idle`/`mash` の `--seeds 1..20 --jobs auto --stop-on-event clear,dead` で制限時間・コンボ猶予・ドラ牌延長＆ステージ別ギミック（通常/重力落下等）を定量調整、`polyline`+`blend(:add)` 発光経路＆`--capture-on combo5,dora_match,stage_clear` 自動撮影、マウス/スマホタップ完全操作＋キーボード両対応、中華アーケード風ペンタトニック4ch BGM（通常⇔ピンチ切替）＆コンボ音階上昇 `@SFX`、タップ `[ AUTO DEMO ]`・`save_set` 実装予定 |
 
