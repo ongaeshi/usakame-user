@@ -1,13 +1,13 @@
 # ==============================================================================
 # 79. SEARCH FOR SANTA
 # ------------------------------------------------------------------------------
-# 吹雪の夜空を食べ物で耐え抜き、一瞬だけ高速飛来するサンタクロースをジャンプで
-# 捕まえる我慢＆一撃捕獲アクション
+# 吹雪の夜空を食べ物で耐え抜き、高速飛来するサンタクロースをジャンプで捕まえ続ける
+# エンドレス我慢＆一撃捕獲アクション（1:銅 / 2:銀 / 3+:金メダル）
 # 320x320 正方形（上空の見晴らし＆スマホ縦最適） / 1ファイル完結 / クラスベースシーン
-# 4ch 北欧ワルツBGM / タップ [PLAY]・[AUTO DEMO] 対応 / uk browser --pad 対応
+# 縮小背景@BG+手書きオーロラミックス / レアアイテム「パラソル」 / 4ch 北欧ワルツBGM
 #
 # 【操作方法】
-#   ← / →           : 左右移動（雪の濃い筋を避け、食べ物を拾い、サンタへ位置取り）
+#   ← / →           : 左右移動（雪の濃い筋を避け、食べ物・パラソルを拾い、サンタへ位置取り）
 #   Z (ボタン1)     : 大ジャンプ（※着地時に大きめの雪埋まり硬直あり！連打厳禁）
 #   マウス / タップ : タイトル画面の [PLAY] / [AUTO DEMO]、デモ中の隅タップで復帰
 # ==============================================================================
@@ -29,7 +29,8 @@ $cfg = {
   stage: arg(:stage, 1),
   bot: arg(:bot, :none),              # :none | :idle | :mash | :human
   god: arg(:god, false),
-  santa_scale: arg(:santa_scale, 1.0), # 1.0 = normal (~35-55s), <1.0 = faster for debug
+  santa_scale: arg(:santa_scale, 1.0), # 1.0 = normal, <1.0 = faster for debug
+  start_caught: arg(:caught, 0),       # Debug hook: start with N Santas already caught
 
   # World & Player physics
   ground_y: 276,
@@ -59,12 +60,24 @@ $cfg = {
   food_heal_cookie: 12.0,
   food_heal_chicken: 24.0,
 
-  # Santa Sleigh Spawning & Catching
-  santa_first_min: 1200,              # ~20s-30s for 1st sighting (tension builds fast)
-  santa_first_max: 1800,
-  santa_cd_min: 1800,                 # ~30s-55s for subsequent sightings
-  santa_cd_max: 3300,
-  santa_warn_frames: 38,              # 0.63s bell & starlight telegraph before entry
+  # Rare Parasol Item (Appears from 2nd Santa onward; fast drop, quick vanish, snow shield)
+  parasol_cd_min: 720,                # 12s-20s rare drop interval
+  parasol_cd_max: 1200,
+  parasol_fall_vy: 2.85,              # Falls rapidly (over 2x faster than food)
+  parasol_ground_life: 48,            # Vanishes quickly (~0.8s on snow)
+  parasol_dur: 360,                   # 6 seconds of complete snow protection
+
+  # Santa Sleigh Spawning, Endless Scaling & Catching
+  santa_first_min: 1140,              # ~19s-28s for 1st sighting
+  santa_first_max: 1680,
+  santa_cd_min: 1620,                 # ~27s-46s base interval for subsequent sightings
+  santa_cd_max: 2760,
+  santa_cd_step: 0.24,                # +24% longer wait per caught Santa (harder to encounter)
+  santa_cd_max_mul: 2.20,             # Cap interval multiplier
+  santa_speed_step: 0.12,             # +12% faster sleigh per caught Santa
+  santa_speed_max_mul: 1.48,          # Cap speed multiplier
+  santa_warn_frames: 38,              # Base bell & starlight telegraph before entry
+  santa_warn_min: 22,                 # Minimum telegraph at high catch counts
   santa_catch_dx: 13,
   santa_catch_dy: 10,
 
@@ -77,14 +90,69 @@ $cfg = {
   bot_santa_aim_err: 34               # Horizontal/timing error when jumping at Santa
 }
 
-# Santa trajectory table (all guaranteed reachable by uk_verify_once)
+# Santa trajectory table (all guaranteed reachable by uk_verify_once across endless tiers)
 $santa_patterns = [
-  { id: :high_dash,   label: "HIGH DASH",   dur: 50 },
-  { id: :diving_arc,  label: "DIVING ARC",  dur: 60 },
-  { id: :wave_sleigh, label: "WAVE SLEIGH", dur: 68 },
-  { id: :feint_climb, label: "FEINT CLIMB", dur: 58 },
-  { id: :swoop_drop,  label: "SWOOP DROP",  dur: 62 }
+  { id: :high_dash,    label: "HIGH DASH",    dur: 52, min_caught: 0 },
+  { id: :diving_arc,   label: "DIVING ARC",   dur: 60, min_caught: 0 },
+  { id: :wave_sleigh,  label: "WAVE SLEIGH",  dur: 68, min_caught: 0 },
+  { id: :feint_climb,  label: "FEINT CLIMB",  dur: 58, min_caught: 0 },
+  { id: :swoop_drop,   label: "SWOOP DROP",   dur: 62, min_caught: 0 },
+  { id: :zigzag_dive,  label: "ZIGZAG DIVE",  dur: 56, min_caught: 1 },
+  { id: :late_dip,     label: "LATE DIP",     dur: 52, min_caught: 1 },
+  { id: :high_skimmer, label: "HIGH SKIMMER", dur: 48, min_caught: 2 }
 ]
+
+# Pure helper: effective Santa flight duration (shrinks as more Santas are caught)
+def santa_effective_dur(pat, caught)
+  mul = 1.0 + caught.to_f * $cfg[:santa_speed_step]
+  mul = $cfg[:santa_speed_max_mul] if mul > $cfg[:santa_speed_max_mul]
+  dur = (pat[:dur].to_f / mul).round
+  dur = 30 if dur < 30
+  dur
+end
+
+# Pure helper: medal tier from catch count (1: bronze, 2: silver, 3+: gold)
+def medal_for_catches(catches)
+  return :gold if catches >= 3
+  return :silver if catches >= 2
+  return :bronze if catches >= 1
+  :none
+end
+
+def medal_rank(medal)
+  return 3 if medal == :gold
+  return 2 if medal == :silver
+  return 1 if medal == :bronze
+  0
+end
+
+def medal_from_rank(rank)
+  return :gold if rank >= 3
+  return :silver if rank >= 2
+  return :bronze if rank >= 1
+  :none
+end
+
+def medal_label(medal)
+  return "GOLD MEDAL" if medal == :gold
+  return "SILVER MEDAL" if medal == :silver
+  return "BRONZE MEDAL" if medal == :bronze
+  "NO MEDAL"
+end
+
+def medal_color(medal)
+  return 10 if medal == :gold
+  return 6 if medal == :silver
+  return 9 if medal == :bronze
+  5
+end
+
+def medal_spr(medal)
+  return :medal_gold if medal == :gold
+  return :medal_silver if medal == :silver
+  return :medal_bronze if medal == :bronze
+  nil
+end
 
 # Pure helper: compute Santa (x, y) for pattern, progress t in [0..1], direction (+1/-1)
 def santa_pos_at(pattern_id, t, dir)
@@ -104,6 +172,12 @@ def santa_pos_at(pattern_id, t, dir)
     u = 0.0 if u < 0.0
     u = 1.0 if u > 1.0
     y = 52.0 + 86.0 * sin(u * Math::PI)
+  elsif pattern_id == :zigzag_dive
+    y = 104.0 - 30.0 * sin(t * Math::PI * 4.0)
+  elsif pattern_id == :late_dip
+    y = 66.0 + 68.0 * sin((t * t) * Math::PI)
+  elsif pattern_id == :high_skimmer
+    y = 92.0 + 18.0 * cos(t * Math::PI * 2.0)
   end
   [x, y]
 end
@@ -367,15 +441,15 @@ class BotInput
 end
 
 # ==============================================================================
-# NightSkyRenderer: Procedural Aurora, Stars, Moon, Pines, Cozy Cabin & Snowfield
+# NightSkyRenderer: Resized @BG Image + Procedural Aurora, Stars & Snowfield Mix
 # ==============================================================================
 class NightSkyRenderer
   def initialize
     @stars = []
-    48.times do
+    40.times do
       @stars << {
         x: rand(320),
-        y: rand(195),
+        y: rand(175),
         phase: rand(120),
         bright: rand(3)
       }
@@ -389,10 +463,6 @@ class NightSkyRenderer
         drift: 0.2 + rand() * 0.4
       }
     end
-    @trees = [
-      [18, 250, 14, 28], [46, 254, 12, 24], [82, 258, 10, 20],
-      [234, 256, 11, 22], [268, 250, 14, 28], [298, 252, 13, 26]
-    ]
   end
 
   def update(wind)
@@ -412,81 +482,45 @@ class NightSkyRenderer
     w = $cfg[:w]
     gy = $cfg[:ground_y]
 
-    # Deep arctic night sky smooth gradient bands
+    # Resized Christmas village night background (@BG :christmas_night)
     cls(0)
-    rectfill(0, 0, w, 56, 1, 0.96)
-    rectfill(0, 56, w, 56, 1, 0.84)
-    rectfill(0, 112, w, 54, 1, 0.70)
-    rectfill(0, 166, w, 52, 1, 0.54)
-    rectfill(0, 218, w, gy - 218, 13, 0.30)
+    bg(:christmas_night, fit: :cover, dim: santa_active ? 0.16 : 0.28)
 
-    # Shimmering Aurora curtains (smooth 20-strip additive ribbons)
+    # Shimmering procedural Aurora curtains blended over upper sky
     blend(:add)
     20.times do |i|
       ax = i * 17 - 10
-      w1 = sin(tick * 0.022 + i * 0.42) * 14.0
-      w2 = sin(tick * 0.015 + i * 0.25 + 1.2) * 10.0
-      ay = 34 + (w1 + w2 * 0.5).to_i
-      h_curtain = 42 + (sin(tick * 0.019 + i * 0.55) * 12).to_i
+      w1 = sin(tick * 0.022 + i * 0.42) * 12.0
+      w2 = sin(tick * 0.015 + i * 0.25 + 1.2) * 9.0
+      ay = 26 + (w1 + w2 * 0.5).to_i
+      h_curtain = 38 + (sin(tick * 0.019 + i * 0.55) * 10).to_i
       col = (i % 3 == 0) ? 11 : 12
-      alpha = santa_active ? 0.11 : 0.065
+      alpha = santa_active ? 0.095 : 0.055
       quadfill(ax, ay, ax + 22, ay - 4, ax + 26, ay + h_curtain, ax + 4, ay + h_curtain + 4, col, alpha)
     end
     blend(:normal)
 
-    # Crescent / Full Winter Moon
-    circfill(266, 46, 18, 10, 0.16)
-    circfill(266, 46, 13, 7, 0.92)
-    circfill(271, 43, 11, 1, 0.85)
-
-    # Twinkling stars
+    # Twinkling stars mixed into upper night sky
     @stars.each do |st|
       tw = sin((tick + st[:phase]) * 0.08)
-      next if tw < -0.55
+      next if tw < -0.50
       col = st[:bright] == 0 ? 7 : (st[:bright] == 1 ? 12 : 10)
-      a = 0.45 + (tw + 0.55) * 0.35
+      a = 0.40 + (tw + 0.50) * 0.35
       a = 1.0 if a > 1.0
       pset(st[:x], st[:y], col, a)
       if st[:bright] == 2 && tw > 0.65
-        pset(st[:x] - 1, st[:y], col, 0.45)
-        pset(st[:x] + 1, st[:y], col, 0.45)
+        pset(st[:x] - 1, st[:y], col, 0.42)
+        pset(st[:x] + 1, st[:y], col, 0.42)
       end
-    end
-
-    # Distant snow mountains silhouette
-    trifill(-10, gy, 72, 198, 165, gy, 1, 0.95)
-    trifill(95, gy, 196, 186, 300, gy, 1, 0.90)
-    trifill(210, gy, 286, 206, 340, gy, 1, 0.95)
-    # Snow caps
-    trifill(52, 218, 72, 198, 92, 218, 6, 0.25)
-    trifill(176, 206, 196, 186, 216, 206, 6, 0.28)
-
-    # Cozy warm cabin in the distance
-    rectfill(142, gy - 16, 24, 16, 4, 0.85)
-    trifill(138, gy - 16, 154, gy - 28, 170, gy - 16, 7, 0.85)
-    rectfill(160, gy - 26, 4, 10, 5, 0.9)
-    # Warm glowing window
-    win_a = 0.75 + sin(tick * 0.12) * 0.15
-    rectfill(147, gy - 11, 6, 6, 10, win_a)
-    blend(:add)
-    circfill(150, gy - 8, 12, 9, 0.14)
-    blend(:normal)
-
-    # Pine trees
-    @trees.each do |tr|
-      tx = tr[0]; ty = tr[1]; tw = tr[2]; th = tr[3]
-      rectfill(tx - 2, gy - 6, 4, 6, 4)
-      trifill(tx - tw, gy - 5, tx, ty, tx + tw, gy - 5, 3, 0.9)
-      trifill(tx - (tw * 0.75).to_i, gy - 13, tx, ty - 5, tx + (tw * 0.75).to_i, gy - 13, 3, 0.95)
-      trifill(tx - (tw * 0.45).to_i, ty + 4, tx, ty - 5, tx + (tw * 0.45).to_i, ty + 4, 7, 0.65)
     end
 
     # Ambient background snowfall (non-hazardous)
     @bg_snow.each do |s|
-      pset(s[:x].to_i, s[:y].to_i, 6, 0.45)
+      pset(s[:x].to_i, s[:y].to_i, 6, 0.48)
     end
 
-    # Snowfield ground
+    # Foreground snowfield ground (blends smoothly over village bottom edge)
+    rectfill(0, gy - 3, w, 3, 7, 0.42)
     rectfill(0, gy, w, $cfg[:h] - gy, 7)
     rectfill(0, gy, w, 3, 12, 0.35)
     rectfill(0, gy + 8, w, $cfg[:h] - gy - 8, 6, 0.55)
@@ -495,15 +529,15 @@ class NightSkyRenderer
 end
 
 # ==============================================================================
-# TitleScene: Tap [ PLAY ] & [ AUTO DEMO ], Best Record, Clear Controls
+# TitleScene: Tap [ PLAY ] & [ AUTO DEMO ], Best Record & Medal, Clear Controls
 # ==============================================================================
 class TitleScene
   def initialize
     @tick = 0
     @sky = NightSkyRenderer.new
     @cursor = 0 # 0: PLAY, 1: AUTO DEMO
-    @best_frames = save_get(:best_frames, 0).to_i
-    @best_enc = save_get(:best_enc, 0).to_i
+    @best_catches = save_get(:best_catches, 0).to_i
+    @best_medal = medal_from_rank(save_get(:best_medal, 0).to_i)
     @best_surv = save_get(:best_surv, 0).to_i
     @total_catches = save_get(:total_catches, 0).to_i
     @demo_santa_x = -36.0
@@ -569,21 +603,24 @@ class TitleScene
     spr(spr_id(:player_idle, (@tick / 20) % 2), 152, $cfg[:ground_y] - 16)
 
     # Title banner
-    print_text("SEARCH FOR", 160, 26, 12, 16, 1.0, :center, 1, 0)
-    print_text("SANTA", 160, 46, 8, 16, 1.0, :center, 7, 0)
-    print_text("Survive the blizzard & catch Santa!", 160, 104, 7, 8, 0.95, :center, 1)
+    print_text("SEARCH FOR", 160, 24, 12, 16, 1.0, :center, 1, 0)
+    print_text("SANTA", 160, 44, 8, 16, 1.0, :center, 7, 0)
+    print_text("Endless Blizzard & Santa Hunt!", 160, 100, 7, 8, 0.95, :center, 1)
 
-    # Best record panel
-    rectfill(22, 120, 276, 52, 1, 0.78)
-    rect(22, 120, 276, 52, 12, 1, 0.85)
-    if @total_catches > 0
-      print_text("BEST CATCH: #{fmt_time(@best_frames)} (TRY ##{@best_enc})", 160, 128, 10, 8, 1.0, :center, 0)
-      print_text("TOTAL CATCHES: #{@total_catches}", 160, 142, 7, 8, 1.0, :center, 0)
+    # Best record & medal panel
+    rectfill(18, 114, 284, 60, 1, 0.80)
+    rect(18, 114, 284, 60, 12, 1, 0.85)
+    mspr = medal_spr(@best_medal)
+    if @best_catches > 0
+      spr(mspr, 28, 122) if mspr
+      print_text("BEST: #{@best_catches} CAUGHT (#{medal_label(@best_medal)})", 168, 122, medal_color(@best_medal), 8, 1.0, :center, 0)
+      print_text("MAX SURV: #{fmt_time(@best_surv)}  TOTAL: #{@total_catches}", 168, 136, 7, 8, 1.0, :center, 0)
     else
-      print_text("NO CATCH YET - WAIT FOR THE BELLS!", 160, 128, 10, 8, 1.0, :center, 0)
-      print_text("MAX SURVIVAL: #{fmt_time(@best_surv)}", 160, 142, 7, 8, 1.0, :center, 0)
+      print_text("MEDALS: 1:BRONZE  2:SILVER  3+:GOLD", 160, 122, 10, 8, 1.0, :center, 0)
+      print_text("MAX SURVIVAL: #{fmt_time(@best_surv)}", 160, 136, 7, 8, 1.0, :center, 0)
     end
-    print_text("LR: MOVE   Z(BTN1): JUMP (HEAVY LAG!)", 160, 158, 6, 8, 0.95, :center, 0)
+    print_text("LR: MOVE   Z(BTN1): JUMP (HEAVY LAG!)", 160, 150, 6, 8, 0.95, :center, 0)
+    print_text("2ND SANTA+: RARE PARASOL BLOCKS SNOW!", 160, 162, 14, 8, 0.95, :center, 0)
 
     # [ PLAY ] button (high-duty pulse so capture never misses it)
     play_sel = (@cursor == 0)
@@ -606,13 +643,14 @@ class TitleScene
 end
 
 # ==============================================================================
-# GameScene: Core Blizzard Survival & One-Shot Santa Capture
+# GameScene: Endless Blizzard Survival, Rare Parasol & Progressive Santa Hunt
 # ==============================================================================
 class GameScene
   attr_reader :px, :py, :vy, :hp, :max_hp, :score, :frame
   attr_reader :survived_frames, :snow_hits, :foods_eaten
   attr_reader :santa_spawn_count, :santa_caught, :jump_count, :lag_frames
   attr_reader :snow_spawned, :santa_state, :santa_dir, :santa_t, :state
+  attr_reader :parasols_got, :snow_blocked, :parasol_t
 
   def initialize(bot_mode = $cfg[:bot], is_demo = false)
     @is_demo = is_demo
@@ -622,7 +660,7 @@ class GameScene
     @decal_surf = create_surface($cfg[:w], $cfg[:h], :gpu)
     clear_surface(@decal_surf, nil)
 
-    @state = :play # :play | :clear | :dead
+    @state = :play # :play | :dead (endless until frozen)
     @frame = 0
     @survived_frames = 0
     @result_t = 0
@@ -642,15 +680,19 @@ class GameScene
     @max_hp = $cfg[:max_hp].to_f
     @hp = @max_hp
     @score = 0
+    @santa_bonus = 0
 
     # Stats / Telemetry
     @snow_hits = 0
     @foods_eaten = 0
     @santa_spawn_count = 0
-    @santa_caught = 0
+    @santa_caught = $cfg[:start_caught].to_i
+    @santa_caught = 0 if @santa_caught < 0
     @jump_count = 0
     @lag_frames = 0
     @snow_spawned = 0
+    @parasols_got = 0
+    @snow_blocked = 0
 
     # Blizzard wind & flakes
     @wind = -0.5
@@ -665,11 +707,17 @@ class GameScene
     @foods = []
     @food_cd = 110 + rand(80)
 
+    # Rare Parasol (only spawns from 2nd Santa onward, i.e. @santa_caught >= 1)
+    @parasols = []
+    @parasol_cd = next_parasol_cd(true)
+    @parasol_t = 0
+
     # Santa state
-    @santa_state = :wait # :wait | :warn | :fly | :caught
+    @santa_state = :wait # :wait | :warn | :fly | :caught_fx
     @santa_cd = next_santa_cd(true)
     @santa_warn_t = 0
     @santa_pat = $santa_patterns[0]
+    @santa_dur = @santa_pat[:dur]
     @santa_dir = 1
     @santa_t = 0.0
     @santa_x = -40.0
@@ -678,31 +726,63 @@ class GameScene
     @miss_banner_t = 0
     @near_miss_shown = false
 
-    # Clear celebration state
-    @clear_santa_x = 160.0
-    @clear_santa_y = 110.0
+    # Catch celebration FX & medal banner
+    @santa_fx_t = 0
+    @caught_fx_x = 160.0
+    @caught_fx_y = 110.0
+    @medal_banner_t = 0
+    @medal_banner_medal = :none
 
     music(:bgm_night, true, 0.72)
+  end
+
+  def next_parasol_cd(is_initial = false)
+    lo = $cfg[:parasol_cd_min]
+    hi = $cfg[:parasol_cd_max]
+    if is_initial
+      # Slightly shorter initial wait once 2nd Santa phase begins so player discovers it
+      lo = (lo * 0.55).to_i
+      hi = (hi * 0.70).to_i
+    end
+    lo + rand(hi - lo + 1)
   end
 
   def next_santa_cd(is_first)
     sc = $cfg[:santa_scale].to_f
     sc = 0.1 if sc < 0.1
-    if is_first
+    # Harder to encounter as more Santas are caught
+    cd_mul = 1.0 + @santa_caught.to_f * $cfg[:santa_cd_step]
+    cd_mul = $cfg[:santa_cd_max_mul] if cd_mul > $cfg[:santa_cd_max_mul]
+
+    if is_first && @santa_caught == 0
       lo = ($cfg[:santa_first_min] * sc).to_i
       hi = ($cfg[:santa_first_max] * sc).to_i
     else
-      lo = ($cfg[:santa_cd_min] * sc).to_i
-      hi = ($cfg[:santa_cd_max] * sc).to_i
+      lo = ($cfg[:santa_cd_min] * cd_mul * sc).to_i
+      hi = ($cfg[:santa_cd_max] * cd_mul * sc).to_i
     end
     lo = 90 if lo < 90
     hi = lo + 60 if hi <= lo
     lo + rand(hi - lo + 1)
   end
 
+  def choose_santa_pattern
+    pool = []
+    $santa_patterns.each do |pat|
+      if @santa_caught >= pat[:min_caught]
+        pool << pat
+        # Weight trickier patterns higher as catch count rises
+        if pat[:min_caught] > 0 && @santa_caught >= pat[:min_caught]
+          pool << pat
+        end
+      end
+    end
+    pool = [$santa_patterns[0]] if pool.empty?
+    pool[rand(pool.size)]
+  end
+
   def make_flake(start_y = -6.0)
     @snow_spawned += 1
-    # Occasional concentrated blizzard clusters + wind drift
     x = rand(360).to_f - 20.0
     spd = $cfg[:snow_speed_min] + rand() * ($cfg[:snow_speed_max] - $cfg[:snow_speed_min])
     {
@@ -719,13 +799,21 @@ class GameScene
     @on_ground && @lag_timer <= 0
   end
 
-  # Helper for human bot: choose direction to survive snow & grab food
+  # Helper for human bot: choose direction to grab parasol/food & survive snow
   def choose_human_survival_dir
-    # 1. Prioritize reachable food if HP < 85 or food is close
+    # 0. Rush for rare parasol whenever it appears!
+    if !@parasols.empty?
+      p_item = @parasols[0]
+      dx = p_item[:x] - @px
+      return :none if dx.abs < 5.0
+      return dx > 0 ? :right : :left
+    end
+
+    # 1. Prioritize reachable food (even more aggressively when parasol shield is active!)
     best_food = nil
     best_dist = 999.0
     @foods.each do |f|
-      next if f[:y] < 130
+      next if f[:y] < 110
       d = (f[:x] - @px).abs
       if d < best_dist
         best_dist = d
@@ -733,9 +821,16 @@ class GameScene
       end
     end
 
-    if best_food && (@hp < 82.0 || best_dist < 85.0)
+    if best_food && (@parasol_t > 0 || @hp < 82.0 || best_dist < 85.0)
       dx = best_food[:x] - @px
       return :none if dx.abs < 5.0
+      return dx > 0 ? :right : :left
+    end
+
+    # With parasol shield active, no need to dodge snow - drift toward center
+    if @parasol_t > 0
+      dx = 160.0 - @px
+      return :none if dx.abs < 12.0
       return dx > 0 ? :right : :left
     end
 
@@ -747,13 +842,11 @@ class GameScene
       if cx < 24.0 || cx > 296.0
         scores[i] += 25.0 # Avoid screen edges
       end
-      # Gentle pull toward center so bot doesn't camp corners
       scores[i] += ((cx - 160.0).abs) * 0.03
     end
 
     @flakes.each do |fl|
       next if fl[:y] < @py - 88.0 || fl[:y] > @py + 4.0
-      # Predict flake x at player height
       dt = (@py - 10.0 - fl[:y]) / (fl[:vy] > 0.2 ? fl[:vy] : 0.2)
       next if dt < 0.0 || dt > 38.0
       pred_x = fl[:x] + (fl[:vx] + @wind) * dt
@@ -775,7 +868,7 @@ class GameScene
 
   # Helper for human bot: estimate intercept point & jump frame for active Santa
   def estimate_santa_intercept(will_miss)
-    dur = @santa_pat[:dur].to_f
+    dur = @santa_dur.to_f
     cur_f = (@santa_t * dur).to_i
     gy = $cfg[:ground_y].to_f
     vy0 = $cfg[:jump_vy].to_f
@@ -787,20 +880,18 @@ class GameScene
     best_margin = -999.0
 
     # Scan future Santa frames for a reachable window
-    f = cur_f + 16
-    while f < dur.to_i - 4
+    f = cur_f + 12
+    while f < dur.to_i - 3
       t = f.to_f / dur
       pos = santa_pos_at(@santa_pat[:id], t, @santa_dir)
       sx = pos[0]
       sy = pos[1]
       if sx >= 28.0 && sx <= 292.0 && sy >= apex_y - 4.0
-        # Solve rising time to reach sy: gy - 8 + vy0*dt + 0.5*g*dt^2 = sy
         rise = (gy - 8.0) - sy
         rise = 0.0 if rise < 0.0
         disc = vy0 * vy0 - 2.0 * g * rise
         dt_jump = disc > 0.0 ? ((-vy0 - sqrt(disc)) / g) : (-vy0 / g)
         jump_f = @frame + (f - cur_f) - dt_jump.round
-        # Prefer intercepts we can physically walk to in time
         walk_time = ((sx - @px).abs / $cfg[:move_speed])
         avail_time = (jump_f - @frame).to_f
         if avail_time >= walk_time - 6.0 && avail_time >= 0.0
@@ -819,7 +910,6 @@ class GameScene
     err_x = (rand() - 0.5) * $cfg[:bot_santa_aim_err]
     err_f = rand(-3..3)
     if will_miss
-      # Deliberate slight misread (too early or too late by 8-14F)
       err_f = (rand(2) == 0 ? -1 : 1) * (8 + rand(7))
     end
     [ (best_x + err_x).clamp(24.0, 296.0), best_jump_f + err_f ]
@@ -842,10 +932,7 @@ class GameScene
       return
     end
 
-    if @state == :clear
-      update_clear
-      return
-    elsif @state == :dead
+    if @state == :dead
       update_dead
       return
     end
@@ -861,15 +948,16 @@ class GameScene
     update_player
     update_snow
     update_foods
+    update_parasols
     update_santa
 
-    # Ambient cold drain
+    # Ambient cold drain (gentle even with parasol, so food remains essential)
     unless $cfg[:god]
       @hp -= $cfg[:cold_drain]
     end
 
-    # Score grows with survival & actions
-    @score = (@survived_frames / 6) + @foods_eaten * 150 + @santa_spawn_count * 250 + @santa_caught * 5000
+    # Score grows with survival, food, sightings, and progressive Santa catch bonuses
+    @score = (@survived_frames / 6) + @foods_eaten * 150 + @santa_spawn_count * 250 + @santa_bonus
 
     # Check death
     if @hp <= 0.0 && !$cfg[:god]
@@ -881,11 +969,20 @@ class GameScene
       @fx.add_shake(14, 4)
       @fx.add_flash(10, 12)
       @fx.spawn_burst(@px, @py - 8, 18, [7, 12, 6], 0.8, 2.5, 20, 36, 0.04)
-      save_best_survival
-      trace_event(:dead, { frame: @frame, survived: @survived_frames, santa_spawns: @santa_spawn_count, foods: @foods_eaten })
+      save_run_records
+      trace_event(:dead, {
+        frame: @frame,
+        survived: @survived_frames,
+        santa_spawns: @santa_spawn_count,
+        santa_caught: @santa_caught,
+        medal: medal_for_catches(@santa_caught).to_s,
+        foods: @foods_eaten,
+        parasols: @parasols_got
+      })
     end
 
     @miss_banner_t -= 1 if @miss_banner_t > 0
+    @medal_banner_t -= 1 if @medal_banner_t > 0
 
     trace({
       frame: @frame,
@@ -893,6 +990,8 @@ class GameScene
       py: @py.to_i,
       hp: @hp.round(1),
       lag: @lag_timer,
+      caught: @santa_caught,
+      parasol: @parasol_t,
       santa: @santa_state.to_s
     })
   end
@@ -900,6 +999,7 @@ class GameScene
   def update_player
     @inv_snow_t -= 1 if @inv_snow_t > 0
     @warm_glow_t -= 1 if @warm_glow_t > 0
+    @parasol_t -= 1 if @parasol_t > 0
 
     # Input reading
     move_l = @bot.down?(:left)
@@ -931,7 +1031,6 @@ class GameScene
 
       if moved && @on_ground
         @walk_t += 1
-        # Leave subtle footprints on snow decal surface
         if @walk_t % 10 == 0
           render_to(@decal_surf) do
             rectfill(@px.to_i - 2, $cfg[:ground_y] + 1, 4, 2, 13, 0.35)
@@ -959,12 +1058,10 @@ class GameScene
         @py = $cfg[:ground_y].to_f
         @vy = 0.0
         @on_ground = true
-        # Heavy snow-sink landing lag!
         @lag_timer = $cfg[:landing_lag]
         sfx(:land_thud, -1, 0.85)
         @fx.add_shake(5, 2)
         @fx.spawn_snow_splash(@px, $cfg[:ground_y], 12)
-        # Permanent snow crater decal
         render_to(@decal_surf) do
           ovalfill(@px.to_i, $cfg[:ground_y] + 2, 7, 2, 13, 0.55)
         end
@@ -973,8 +1070,10 @@ class GameScene
   end
 
   def update_snow
-    target_cnt = $cfg[:snow_target_base] + (@gust_power * $cfg[:snow_gust_extra]).to_i
-    # Spawn new snowflakes to maintain thick blizzard
+    # Slightly thicker snow as endless hunt progresses (capped for fairness)
+    extra_endless = @santa_caught * 4
+    extra_endless = 16 if extra_endless > 16
+    target_cnt = $cfg[:snow_target_base] + extra_endless + (@gust_power * $cfg[:snow_gust_extra]).to_i
     if @flakes.size < target_cnt
       spawn_n = (target_cnt - @flakes.size)
       spawn_n = 3 if spawn_n > 3
@@ -985,6 +1084,7 @@ class GameScene
     pcx = @px
     pcy = @py - 8.0
     gy = $cfg[:ground_y].to_f
+    shield_on = (@parasol_t > 0)
 
     kept = []
     @flakes.each do |fl|
@@ -994,19 +1094,32 @@ class GameScene
       fl[:x] += 340.0 if fl[:x] < -10.0
 
       hit = false
-      dx = fl[:x] - pcx
-      dy = fl[:y] - pcy
-      hit_r = pr + fl[:r]
-      if dx * dx + dy * dy <= hit_r * hit_r
-        hit = true
-        if @inv_snow_t <= 0 && !$cfg[:god]
-          @hp -= $cfg[:snow_dmg]
-          @hp = 0.0 if @hp < 0.0
-          @snow_hits += 1
-          @inv_snow_t = $cfg[:snow_hit_cd]
-          sfx(:snow_hit, -1, 0.45, 0.9 + rand() * 0.25)
-          @fx.spawn_burst(fl[:x], fl[:y], 4, [7, 12], 0.5, 1.4, 8, 14, 0.06)
-          trace_event(:hit, { hp: @hp.round(1), lag: @lag_timer > 0 })
+      if shield_on
+        # Parasol dome overhead blocks snow completely!
+        sdx = fl[:x] - pcx
+        sdy = fl[:y] - (pcy - 9.0)
+        bdx = fl[:x] - pcx
+        bdy = fl[:y] - pcy
+        if (sdx * sdx + sdy * sdy <= 17.0 * 17.0) || (bdx * bdx + bdy * bdy <= (pr + fl[:r]) * (pr + fl[:r]))
+          hit = true
+          @snow_blocked += 1
+          @fx.spawn_burst(fl[:x], fl[:y], 2, [7, 14, 12], 0.7, 1.8, 6, 12, 0.05) if (@snow_blocked % 3 == 0)
+        end
+      else
+        dx = fl[:x] - pcx
+        dy = fl[:y] - pcy
+        hit_r = pr + fl[:r]
+        if dx * dx + dy * dy <= hit_r * hit_r
+          hit = true
+          if @inv_snow_t <= 0 && !$cfg[:god]
+            @hp -= $cfg[:snow_dmg]
+            @hp = 0.0 if @hp < 0.0
+            @snow_hits += 1
+            @inv_snow_t = $cfg[:snow_hit_cd]
+            sfx(:snow_hit, -1, 0.45, 0.9 + rand() * 0.25)
+            @fx.spawn_burst(fl[:x], fl[:y], 4, [7, 12], 0.5, 1.4, 8, 14, 0.06)
+            trace_event(:hit, { hp: @hp.round(1), lag: @lag_timer > 0 })
+          end
         end
       end
 
@@ -1019,7 +1132,6 @@ class GameScene
     @food_cd -= 1
     if @food_cd <= 0
       @food_cd = $cfg[:food_cd_min] + rand($cfg[:food_cd_max] - $cfg[:food_cd_min] + 1)
-      # Choose food type
       roll = rand(100)
       if roll < 22
         kind = :chicken
@@ -1034,7 +1146,6 @@ class GameScene
         heal = $cfg[:food_heal_cookie]
         vy = 1.22
       end
-      # Drop inside central playable band so corner camping gets no food
       fx = 36.0 + rand(248).to_f
       @foods << {
         kind: kind, heal: heal,
@@ -1061,7 +1172,6 @@ class GameScene
         f[:ground_t] -= 1
       end
 
-      # Pickup check
       dx = f[:x] - pcx
       dy = f[:y] - pcy
       if dx * dx + dy * dy <= 16.0 * 16.0
@@ -1080,25 +1190,84 @@ class GameScene
     @foods = kept
   end
 
+  def update_parasols
+    # Rare Parasol only spawns from 2nd Santa onward (@santa_caught >= 1)
+    if @santa_caught >= 1
+      @parasol_cd -= 1
+      if @parasol_cd <= 0
+        @parasol_cd = next_parasol_cd(false)
+        if @parasols.empty?
+          px_drop = 40.0 + rand(240).to_f
+          @parasols << {
+            x: px_drop,
+            y: -14.0,
+            vy: $cfg[:parasol_fall_vy],
+            ground_t: 0,
+            phase: rand(60)
+          }
+          sfx(:parasol_spawn, -1, 0.8)
+          @fx.spawn_popup(px_drop, 40, "PARASOL!", 14, 42)
+          trace_event(:parasol_spawn, { x: px_drop.to_i, caught: @santa_caught })
+        end
+      end
+    end
+
+    gy = $cfg[:ground_y].to_f
+    pcx = @px
+    pcy = @py - 8.0
+
+    kept = []
+    @parasols.each do |p|
+      if p[:y] < gy - 8.0
+        p[:y] += p[:vy]
+        p[:x] += sin((@frame + p[:phase]) * 0.14) * 0.35
+        p[:x] = p[:x].clamp(24.0, 296.0)
+        if p[:y] >= gy - 8.0
+          p[:y] = gy - 8.0
+          p[:ground_t] = $cfg[:parasol_ground_life]
+        end
+      else
+        p[:ground_t] -= 1
+      end
+
+      dx = p[:x] - pcx
+      dy = p[:y] - pcy
+      if dx * dx + dy * dy <= 18.0 * 18.0
+        @parasol_t = $cfg[:parasol_dur]
+        @parasols_got += 1
+        sfx(:parasol_get, -1, 0.9)
+        @fx.spawn_burst(p[:x], p[:y], 16, [14, 7, 10, 12], 1.0, 2.8, 18, 30, -0.02)
+        @fx.spawn_popup(p[:x], p[:y] - 14, "SNOW SHIELD!", 14, 52)
+        trace_event(:parasol_get, { frame: @frame, caught: @santa_caught })
+      elsif p[:y] < gy - 8.0 || p[:ground_t] > 0
+        kept << p
+      end
+    end
+    @parasols = kept
+  end
+
   def update_santa
     if @santa_state == :wait
       @santa_cd -= 1
       if @santa_cd <= 0
         @santa_state = :warn
-        @santa_warn_t = $cfg[:santa_warn_frames]
+        warn_f = $cfg[:santa_warn_frames] - @santa_caught * 4
+        warn_f = $cfg[:santa_warn_min] if warn_f < $cfg[:santa_warn_min]
+        @santa_warn_t = warn_f
         @santa_spawn_count += 1
-        @santa_pat = $santa_patterns[rand($santa_patterns.size)]
+        @santa_pat = choose_santa_pattern
+        @santa_dur = santa_effective_dur(@santa_pat, @santa_caught)
         @santa_dir = (rand(2) == 0 ? 1 : -1)
         @santa_t = 0.0
         @santa_trail = []
         @near_miss_shown = false
         sfx(:sleigh_bells, -1, 0.95)
         @fx.spawn_popup(@santa_dir > 0 ? 52 : 268, 72, "JINGLE BELLS!", 10, 42)
-        trace_event(:santa_spawn, { count: @santa_spawn_count, pattern: @santa_pat[:id].to_s, dir: @santa_dir })
+        trace_event(:santa_spawn, { count: @santa_spawn_count, caught: @santa_caught, pattern: @santa_pat[:id].to_s, dur: @santa_dur, dir: @santa_dir })
       end
     elsif @santa_state == :warn
       @santa_warn_t -= 1
-      if @santa_warn_t == 20
+      if @santa_warn_t == 16
         sfx(:sleigh_bells, -1, 0.75, 1.12)
       end
       if @santa_warn_t <= 0
@@ -1110,7 +1279,7 @@ class GameScene
         sfx(:santa_whoosh, -1, 0.85)
       end
     elsif @santa_state == :fly
-      @santa_t += 1.0 / @santa_pat[:dur].to_f
+      @santa_t += 1.0 / @santa_dur.to_f
       pos = santa_pos_at(@santa_pat[:id], @santa_t, @santa_dir)
       @santa_x = pos[0]
       @santa_y = pos[1]
@@ -1124,29 +1293,47 @@ class GameScene
       end
       @santa_trail = kept_tr
 
-      # Catch check! (Player must be airborne or jumping into Santa)
+      # Catch check!
       pcx = @px
       pcy = @py - 8.0
       cdx = (pcx - @santa_x).abs
       cdy = (pcy - @santa_y).abs
       if cdx <= $cfg[:santa_catch_dx] && cdy <= $cfg[:santa_catch_dy]
-        @santa_caught = 1
-        @santa_state = :caught
-        @state = :clear
-        @result_t = 0
-        @clear_santa_x = @santa_x
-        @clear_santa_y = @santa_y
-        @score = (@survived_frames / 6) + @foods_eaten * 150 + @santa_spawn_count * 250 + 5000
+        prev_medal = medal_for_catches(@santa_caught)
+        @santa_caught += 1
+        new_medal = medal_for_catches(@santa_caught)
+
+        @santa_bonus += 5000 * @santa_caught
+        @santa_state = :caught_fx
+        @santa_fx_t = 48
+        @caught_fx_x = @santa_x
+        @caught_fx_y = @santa_y
+
         sfx(:catch_santa, -1, 1.0)
-        stop_music
-        @fx.add_hitstop(12)
-        @fx.add_shake(16, 4)
-        @fx.add_flash(12, 10)
-        @fx.spawn_burst(@santa_x, @santa_y, 28, [10, 7, 8, 9, 12], 1.2, 4.2, 24, 48, 0.03)
-        @fx.spawn_popup(@santa_x, @santa_y - 16, "CAUGHT SANTA!!", 10, 70)
-        save_best_catch
-        trace_event(:catch_santa, { frame: @frame, enc: @santa_spawn_count, pattern: @santa_pat[:id].to_s })
-        trace_event(:clear, { frame: @frame, enc: @santa_spawn_count, score: @score })
+        @fx.add_hitstop(8)
+        @fx.add_shake(12, 3)
+        @fx.add_flash(10, 10)
+        @fx.spawn_burst(@santa_x, @santa_y, 26, [10, 7, 8, 9, 12], 1.2, 4.0, 22, 42, 0.03)
+        @fx.spawn_popup(@santa_x, @santa_y - 16, "CAUGHT ##{@santa_caught}!", 10, 64)
+
+        if new_medal != prev_medal
+          @medal_banner_t = 130
+          @medal_banner_medal = new_medal
+          sfx(:medal_get, -1, 0.9)
+          if @santa_caught == 1
+            # Unlock rare parasol drop timer right as 2nd Santa phase starts
+            @parasol_cd = next_parasol_cd(true)
+          end
+        end
+
+        save_catch_record
+        trace_event(:catch_santa, {
+          frame: @frame,
+          caught: @santa_caught,
+          medal: new_medal.to_s,
+          enc: @santa_spawn_count,
+          pattern: @santa_pat[:id].to_s
+        })
         return
       elsif !@on_ground && !@near_miss_shown && cdx <= 32.0 && cdy <= 26.0
         @near_miss_shown = true
@@ -1161,30 +1348,19 @@ class GameScene
         @miss_banner_t = 65
         sfx(:santa_miss, -1, 0.75)
         @fx.spawn_popup(160, 88, "HE GOT AWAY! HANG IN THERE!", 14, 60)
-        trace_event(:santa_miss, { count: @santa_spawn_count, pattern: @santa_pat[:id].to_s })
+        trace_event(:santa_miss, { count: @santa_spawn_count, caught: @santa_caught, pattern: @santa_pat[:id].to_s })
       end
-    end
-  end
-
-  def update_clear
-    @result_t += 1
-    @sky.update(-0.4)
-    # Ride with Santa into the starry sky!
-    @clear_santa_x += @santa_dir * 0.9
-    @clear_santa_y -= 0.45
-    if @result_t % 6 == 0
-      @fx.spawn_burst(@clear_santa_x, @clear_santa_y + 4, 4, [10, 7, 9], 0.4, 1.5, 16, 26, 0.02)
-    end
-    if @is_demo && @result_t > 180
-      run GameScene.new(:human, true)
-      return
-    end
-    if !@is_demo && @result_t > 36 && (btnp(1) || btnp(:mouse_l))
-      sfx(:ui_ok, -1, 0.8)
-      run GameScene.new(:none)
-    elsif !@is_demo && btnp(2)
-      sfx(:ui_ok, -1, 0.7)
-      run TitleScene.new
+    elsif @santa_state == :caught_fx
+      @santa_fx_t -= 1
+      @caught_fx_x += @santa_dir * 1.3
+      @caught_fx_y -= 0.75
+      if @santa_fx_t % 6 == 0
+        @fx.spawn_burst(@caught_fx_x, @caught_fx_y + 2, 4, [10, 7, 9], 0.4, 1.6, 14, 24, 0.02)
+      end
+      if @santa_fx_t <= 0
+        @santa_state = :wait
+        @santa_cd = next_santa_cd(false)
+      end
     end
   end
 
@@ -1204,20 +1380,24 @@ class GameScene
     end
   end
 
-  def save_best_survival
-    prev = save_get(:best_surv, 0).to_i
-    save_set(:best_surv, @survived_frames) if @survived_frames > prev
-  end
-
-  def save_best_catch
-    save_best_survival
+  def save_catch_record
     total = save_get(:total_catches, 0).to_i + 1
     save_set(:total_catches, total)
-    prev_f = save_get(:best_frames, 0).to_i
-    if prev_f == 0 || @survived_frames < prev_f
-      save_set(:best_frames, @survived_frames)
-      save_set(:best_enc, @santa_spawn_count)
-    end
+    prev_c = save_get(:best_catches, 0).to_i
+    save_set(:best_catches, @santa_caught) if @santa_caught > prev_c
+    cur_rank = medal_rank(medal_for_catches(@santa_caught))
+    prev_rank = save_get(:best_medal, 0).to_i
+    save_set(:best_medal, cur_rank) if cur_rank > prev_rank
+  end
+
+  def save_run_records
+    prev_surv = save_get(:best_surv, 0).to_i
+    save_set(:best_surv, @survived_frames) if @survived_frames > prev_surv
+    prev_c = save_get(:best_catches, 0).to_i
+    save_set(:best_catches, @santa_caught) if @santa_caught > prev_c
+    cur_rank = medal_rank(medal_for_catches(@santa_caught))
+    prev_rank = save_get(:best_medal, 0).to_i
+    save_set(:best_medal, cur_rank) if cur_rank > prev_rank
   end
 
   def draw
@@ -1229,13 +1409,10 @@ class GameScene
 
     # Foods
     @foods.each do |f|
-      # Blink right before burying in snow
       next if f[:ground_t] > 0 && f[:ground_t] < 40 && (@frame / 4) % 2 == 0
-      # Warm glow aura
       blend(:add)
       circfill(f[:x].to_i, f[:y].to_i, 11, 9, 0.22)
       blend(:normal)
-      # Little parachute while falling
       if f[:y] < $cfg[:ground_y] - 8.0
         line(f[:x].to_i - 5, f[:y].to_i - 9, f[:x].to_i - 2, f[:y].to_i - 2, 7, 1, 0.75)
         line(f[:x].to_i + 5, f[:y].to_i - 9, f[:x].to_i + 2, f[:y].to_i - 2, 7, 1, 0.75)
@@ -1246,7 +1423,21 @@ class GameScene
       spr(spr_name, f[:x].to_i - 8, f[:y].to_i - 8)
     end
 
-    # Santa warning telegraph or flying sleigh
+    # Rare Parasols (fast-falling, bright pink/gold aura, rapid blink on ground)
+    @parasols.each do |p|
+      next if p[:ground_t] > 0 && (@frame / 2) % 2 == 0
+      blend(:add)
+      circfill(p[:x].to_i, p[:y].to_i, 13, 14, 0.30)
+      circfill(p[:x].to_i, p[:y].to_i, 8, 7, 0.25)
+      if p[:y] < $cfg[:ground_y] - 8.0
+        # Speed trail showing fast descent
+        line(p[:x].to_i, p[:y].to_i - 18, p[:x].to_i, p[:y].to_i - 6, 14, 2, 0.45)
+      end
+      blend(:normal)
+      spr(:parasol, p[:x].to_i - 8, p[:y].to_i - 8)
+    end
+
+    # Santa warning telegraph, flying sleigh, or caught sparkle exit
     if @santa_state == :warn
       edge_x = @santa_dir > 0 ? 18 : 302
       pulse = 0.55 + sin(@frame * 0.4) * 0.35
@@ -1258,7 +1449,6 @@ class GameScene
       ax = @santa_dir > 0 ? 10 : 254
       print_text(arrow, ax, 88, 10, 8, 1.0, :left, 0)
     elsif @santa_state == :fly
-      # Golden stardust trail
       blend(:add)
       @santa_trail.each do |tr|
         a = (tr[:life].to_f / 16.0) * 0.65
@@ -1267,18 +1457,18 @@ class GameScene
       end
       blend(:normal)
       spr(spr_id(:santa_sleigh, (@frame / 4) % 2), @santa_x.to_i - 16, @santa_y.to_i - 8, @santa_dir < 0)
-    elsif @santa_state == :caught
+    elsif @santa_state == :caught_fx
+      a = (@santa_fx_t.to_f / 48.0).clamp(0.0, 1.0)
       blend(:add)
-      circfill(@clear_santa_x.to_i, @clear_santa_y.to_i, 24, 10, 0.32)
+      circfill(@caught_fx_x.to_i, @caught_fx_y.to_i, 20, 10, 0.35 * a)
       blend(:normal)
-      spr(spr_id(:santa_sleigh, (@frame / 5) % 2), @clear_santa_x.to_i - 16, @clear_santa_y.to_i - 8, @santa_dir < 0)
-      spr(:player_jump, @clear_santa_x.to_i - 8, @clear_santa_y.to_i - 14, @santa_dir < 0)
+      if (@frame / 2) % 2 == 0
+        spr(spr_id(:santa_sleigh, (@frame / 4) % 2), @caught_fx_x.to_i - 16, @caught_fx_y.to_i - 8, @santa_dir < 0)
+      end
     end
 
-    # Player (hidden when riding Santa on clear)
-    unless @state == :clear
-      draw_player
-    end
+    # Player
+    draw_player
 
     # Hazard blizzard snowflakes (crisp white + cyan halo)
     @flakes.each do |fl|
@@ -1300,11 +1490,11 @@ class GameScene
     camera(0, 0)
     @fx.draw_flash
     draw_hud
+    draw_medal_banner if @medal_banner_t > 0 && @state == :play
     draw_result_overlay if @state != :play
   end
 
   def draw_player
-    # Ground shadow
     sh_w = @on_ground ? 7 : (7.0 * (1.0 - (($cfg[:ground_y] - @py) / 220.0))).clamp(2.0, 7.0).to_i
     ovalfill(@px.to_i, $cfg[:ground_y] + 1, sh_w, 2, 1, 0.45)
 
@@ -1322,23 +1512,18 @@ class GameScene
     end
 
     if !@on_ground
-      # Stretch slightly during jump rise
       sy = @vy < 0 ? 1.12 : 0.96
       sx = @vy < 0 ? 0.92 : 1.06
       spr_ext(:player_jump, @px.to_i - 8, @py.to_i - 16, 0, sx, sy, flip)
     elsif @lag_timer > 0
-      # Buried in snow! Shivering left/right + visible recovery bar
       shiver = ((@frame / 3) % 2 == 0) ? -1 : 1
       spr(:player_lag, @px.to_i - 8 + shiver, @py.to_i - 13, flip)
-      # Snow mound over feet
       ovalfill(@px.to_i, $cfg[:ground_y], 8, 3, 7, 0.95)
-      # Landing lag recovery bar above head
       bw = 20
       ratio = @lag_timer.to_f / $cfg[:landing_lag].to_f
       rectfill(@px.to_i - 10, @py.to_i - 22, bw, 3, 1)
       rectfill(@px.to_i - 10, @py.to_i - 22, (bw * ratio).to_i, 3, 12)
     else
-      # Normal ground idle/walk
       if @inv_snow_t > 0 && (@inv_snow_t % 2 == 0)
         pal(7, 12)
       end
@@ -1346,18 +1531,44 @@ class GameScene
       spr(sp, @px.to_i - 8, @py.to_i - 16, flip)
       pal()
     end
+
+    # Active Parasol overhead shield
+    if @parasol_t > 0
+      blink_ok = (@parasol_t > 90) || ((@frame / 4) % 2 == 0)
+      if blink_ok
+        blend(:add)
+        circfill(@px.to_i, @py.to_i - 17, 15, 14, 0.18)
+        blend(:normal)
+        spr(:parasol, @px.to_i - 8, @py.to_i - 29)
+      end
+    end
+  end
+
+  def draw_medal_banner
+    m = @medal_banner_medal
+    col = medal_color(m)
+    mspr = medal_spr(m)
+    rectfill(44, 34, 232, 34, 1, 0.88)
+    rect(44, 34, 232, 34, col, 2)
+    spr(mspr, 54, 43) if mspr
+    print_text("#{medal_label(m)} GET!", 166, 40, col, 8, 1.0, :center, 0)
+    if @santa_caught == 1
+      print_text("NEXT: HARDER SANTA & RARE PARASOL!", 166, 53, 14, 8, 1.0, :center, 0)
+    else
+      print_text("ENDLESS HUNT CONTINUES!", 166, 53, 7, 8, 1.0, :center, 0)
+    end
   end
 
   def draw_hud
     # Top translucent HUD bar
-    rectfill(0, 0, $cfg[:w], 26, 0, 0.58)
+    rectfill(0, 0, $cfg[:w], 26, 0, 0.62)
     line(0, 26, $cfg[:w], 26, 12, 1, 0.45)
 
     # Warmth / HP bar
     print_text("WARMTH", 6, 4, 10, 8, 1.0, :left, 0)
     bar_x = 6
     bar_y = 14
-    bar_w = 112
+    bar_w = 100
     rectfill(bar_x, bar_y, bar_w, 8, 1)
     ratio = (@hp / @max_hp).clamp(0.0, 1.0)
     hp_col = ratio > 0.5 ? 9 : (ratio > 0.25 ? 10 : ((@frame % 20) < 14 ? 8 : 2))
@@ -1365,22 +1576,41 @@ class GameScene
     rect(bar_x, bar_y, bar_w, 8, 7, 1, 0.75)
     print_text("#{@hp.ceil}", bar_x + bar_w + 4, 14, 7, 8, 1.0, :left, 0)
 
-    # Survival Time & Santa Sightings
-    print_text("TIME #{fmt_time(@survived_frames)}", 154, 5, 7, 8, 1.0, :left, 0)
-    print_text("SANTA ##{@santa_spawn_count}", 154, 15, 12, 8, 1.0, :left, 0)
+    # Survival Time & Caught Count + Medal icon
+    print_text("TIME #{fmt_time(@survived_frames)}", 138, 4, 7, 8, 1.0, :left, 0)
+    cur_medal = medal_for_catches(@santa_caught)
+    mspr = medal_spr(cur_medal)
+    if mspr
+      spr(mspr, 136, 11, false, nil, 0, 0.75, 0.75)
+      print_text("CAUGHT #{@santa_caught}", 150, 15, medal_color(cur_medal), 8, 1.0, :left, 0)
+    else
+      print_text("CAUGHT #{@santa_caught}", 138, 15, 12, 8, 1.0, :left, 0)
+    end
 
-    # Gust / Demo indicator on top-right
-    if @is_demo
+    # Top-right: Parasol Shield bar / Demo / Blizzard indicator
+    if @parasol_t > 0
+      print_text("SHIELD", 314, 4, 14, 8, 1.0, :right, 0)
+      sb_w = 64
+      sb_x = 250
+      s_rat = (@parasol_t.to_f / $cfg[:parasol_dur].to_f).clamp(0.0, 1.0)
+      rectfill(sb_x, 14, sb_w, 7, 1)
+      rectfill(sb_x + 1, 15, ((sb_w - 2) * s_rat).to_i, 5, 14)
+      rect(sb_x, 14, sb_w, 7, 7, 1, 0.75)
+    elsif @is_demo
       rectfill(244, 4, 70, 18, 2, 0.85)
       rect(244, 4, 70, 18, 10, 1)
       print_text("AUTO DEMO", 279, 9, 10, 8, 1.0, :center, 0)
     elsif @gust_power > 0.72
       print_text("BLIZZARD!", 314, 9, 12, 8, 1.0, :right, 0)
+    else
+      print_text("TARGET ##{@santa_caught + 1}", 314, 9, 6, 8, 1.0, :right, 0)
     end
 
     # Bottom bar hint
     if @is_demo
       print_text("TAP SCREEN TO EXIT DEMO", 160, 306, 7, 8, 0.85, :center, 1)
+    elsif @parasol_t > 0
+      print_text("PARASOL ACTIVE! GRAB FOOD TO HEAL!", 160, 306, 14, 8, 0.95, :center, 1)
     elsif @lag_timer > 0
       print_text("STUCK IN SNOW...", 160, 306, 12, 8, 0.95, :center, 1)
     else
@@ -1389,24 +1619,37 @@ class GameScene
   end
 
   def draw_result_overlay
-    rectfill(28, 76, 264, 156, 1, 0.88)
-    if @state == :clear
-      rect(28, 76, 264, 156, 10, 2)
-      print_text("SANTA CAUGHT!", 160, 90, 10, 16, 1.0, :center, 0)
-      print_text("MERRY CHRISTMAS!", 160, 114, 8, 8, 1.0, :center, 7)
-      print_text("TIME: #{fmt_time(@survived_frames)}", 160, 134, 7, 8, 1.0, :center, 0)
-      print_text("SIGHTINGS: #{@santa_spawn_count}   FOODS: #{@foods_eaten}", 160, 148, 12, 8, 1.0, :center, 0)
-      print_text("SCORE: #{@score}", 160, 164, 10, 8, 1.0, :center, 0)
+    medal = medal_for_catches(@santa_caught)
+    mcol = medal_color(medal)
+    mspr = medal_spr(medal)
+
+    rectfill(24, 62, 272, 178, 1, 0.90)
+    rect(24, 62, 272, 178, @santa_caught > 0 ? mcol : 12, 2)
+
+    if @santa_caught >= 3
+      print_text("SANTA MASTER!", 160, 74, 10, 16, 1.0, :center, 0)
+    elsif @santa_caught >= 1
+      print_text("NICE HUNT!", 160, 74, mcol, 16, 1.0, :center, 0)
     else
-      rect(28, 76, 264, 156, 12, 2)
-      print_text("FROZEN...", 160, 90, 12, 16, 1.0, :center, 0)
-      print_text("THE BLIZZARD WAS TOO COLD", 160, 114, 6, 8, 1.0, :center, 0)
-      print_text("SURVIVED: #{fmt_time(@survived_frames)}", 160, 134, 7, 8, 1.0, :center, 0)
-      print_text("SANTA SEEN: #{@santa_spawn_count}   FOODS: #{@foods_eaten}", 160, 148, 10, 8, 1.0, :center, 0)
-      print_text("HITS: #{@snow_hits}   JUMPS: #{@jump_count}", 160, 164, 6, 8, 1.0, :center, 0)
+      print_text("FROZEN...", 160, 74, 12, 16, 1.0, :center, 0)
     end
+
+    # Medal display box
+    if mspr
+      spr(mspr, 92, 98)
+      print_text(medal_label(medal), 174, 102, mcol, 8, 1.0, :center, 0)
+    else
+      print_text("NO MEDAL (CATCH 1+ FOR MEDAL)", 160, 102, 6, 8, 1.0, :center, 0)
+    end
+
+    print_text("SANTAS CAUGHT: #{@santa_caught}", 160, 124, 10, 8, 1.0, :center, 0)
+    print_text("SURVIVED: #{fmt_time(@survived_frames)}", 160, 140, 7, 8, 1.0, :center, 0)
+    print_text("SEEN: #{@santa_spawn_count}  FOODS: #{@foods_eaten}  PARASOLS: #{@parasols_got}", 160, 156, 12, 8, 1.0, :center, 0)
+    print_text("SCORE: #{@score}", 160, 174, 10, 8, 1.0, :center, 0)
+    print_text("1:BRONZE   2:SILVER   3+:GOLD", 160, 194, 6, 8, 0.9, :center, 0)
+
     prompt_col = (@frame % 40) < 30 ? 7 : 6
-    print_text("Z / TAP: RETRY    X: TITLE", 160, 204, prompt_col, 8, 1.0, :center, 0)
+    print_text("Z / TAP: RETRY    X: TITLE", 160, 218, prompt_col, 8, 1.0, :center, 0)
   end
 end
 
@@ -1418,24 +1661,28 @@ def uk_verify_once(scene)
   raise "landing_lag must be >= 30 to prevent jump spam" if $cfg[:landing_lag] < 30
   raise "max_hp must be > 0" if $cfg[:max_hp] <= 0
   raise "snow_dmg must be > 0" if $cfg[:snow_dmg] <= 0
+  raise "parasol_fall_vy must be faster than food" if $cfg[:parasol_fall_vy] <= 2.0
+  raise "parasol_ground_life must be shorter than food" if $cfg[:parasol_ground_life] >= $cfg[:food_ground_life]
 
-  # 2. Verify all 5 Santa trajectory patterns are physically catchable in both directions
+  # 2. Verify all Santa trajectory patterns are physically catchable across endless tiers
   apex_y = player_jump_apex_y
   reach_top = apex_y - $cfg[:santa_catch_dy]
   $santa_patterns.each do |pat|
-    [1, -1].each do |dir|
-      catchable_frames = 0
-      dur = pat[:dur]
-      dur.times do |f|
-        t = f.to_f / dur.to_f
-        pos = santa_pos_at(pat[:id], t, dir)
-        sx = pos[0]
-        sy = pos[1]
-        if sx >= 28.0 && sx <= 292.0 && sy >= reach_top && sy <= $cfg[:ground_y] - 12.0
-          catchable_frames += 1
+    [0, 1, 2, 3, 4].each do |tier|
+      dur = santa_effective_dur(pat, tier)
+      [1, -1].each do |dir|
+        catchable_frames = 0
+        dur.times do |f|
+          t = f.to_f / dur.to_f
+          pos = santa_pos_at(pat[:id], t, dir)
+          sx = pos[0]
+          sy = pos[1]
+          if sx >= 28.0 && sx <= 292.0 && sy >= reach_top && sy <= $cfg[:ground_y] - 12.0
+            catchable_frames += 1
+          end
         end
+        raise "Santa pattern #{pat[:id]} (tier=#{tier}, dir=#{dir}) unreachable! catchable=#{catchable_frames}" if catchable_frames < 6
       end
-      raise "Santa pattern #{pat[:id]} (dir=#{dir}) unreachable! catchable=#{catchable_frames}" if catchable_frames < 8
     end
   end
   true
@@ -1447,6 +1694,7 @@ def uk_verify(scene)
     raise "Player X out of screen: #{scene.px}" if scene.px < 0.0 || scene.px > $cfg[:w].to_f
     raise "Player Y below ground: #{scene.py}" if scene.py > $cfg[:ground_y].to_f + 1.0
     raise "No snow spawned after 60F" if scene.frame > 60 && scene.snow_spawned == 0
+    raise "Parasol appeared before 2nd Santa!" if scene.santa_caught == 0 && scene.parasols_got > 0
   end
   true
 end
@@ -1460,6 +1708,9 @@ def check_balance(scene)
     foods_eaten: scene.foods_eaten,
     santa_spawns: scene.santa_spawn_count,
     santa_caught: scene.santa_caught,
+    medal_rank: medal_rank(medal_for_catches(scene.santa_caught)),
+    parasols_got: scene.parasols_got,
+    snow_blocked: scene.snow_blocked,
     jump_count: scene.jump_count,
     lag_frames: scene.lag_frames
   }
@@ -1473,6 +1724,8 @@ else
 end
 
 __END__
+
+@BG :christmas_night assets/search_santa_bg.jpg
 
 # ==============================================================================
 # Custom Palettes (@PALETTE 1: Hero Winter Coat, @PALETTE 2: Santa & Sleigh)
@@ -1699,6 +1952,78 @@ C: #58C8FF
 ................
 ................
 
+@SPRITE :parasol 16x16
+.......00.......
+.....00EE00.....
+...00E7EE7E00...
+..0EE77EE77EE0..
+.0EEE77EE77EEE0.
+0888E77EE77E8880
+0888877887788880
+0000000000000000
+.......07.......
+.......07.......
+.......07.......
+.......04.......
+.......04.......
+.....0004.......
+.....0440.......
+......00........
+
+@SPRITE :medal_bronze 16x16
+...0000..0000...
+...0880..0880...
+....08800880....
+.....088880.....
+....00444400....
+...0449999440...
+..049997799940..
+..049979999940..
+..049999999440..
+..049999994440..
+..044999944440..
+...0444444440...
+....00444400....
+......0000......
+................
+................
+
+@SPRITE :medal_silver 16x16
+...0000..0000...
+...0CC0..0CC0...
+....0CC00CC0....
+.....0CCCC0.....
+....00555500....
+...0556666550...
+..056677776650..
+..056776666650..
+..056666666550..
+..056666665550..
+..055666655550..
+...0555555550...
+....00555500....
+......0000......
+................
+................
+
+@SPRITE :medal_gold 16x16
+...0000..0000...
+...0880..0880...
+....08800880....
+.....088880.....
+....00999900....
+...099AAAA990...
+..09AA7777AA90..
+..09A77AAAA990..
+..09AAAAAAA990..
+..09AAAAAA9990..
+..099AAAA99990..
+...0999999990...
+....00999900....
+......0000......
+................
+................
+
 # ==============================================================================
 # Sound Effects (@SFX) & 4ch Nordic Waltz Music (@MUSIC)
 # ==============================================================================
@@ -1728,6 +2053,15 @@ wave=triangle speed=3 g5 e5 d5 c5:fade
 
 @SFX :catch_santa
 wave=pulse12 speed=2 e5 e5 e5 r e5 e5 e5 r e5 g5 c5 d5 e5:fade
+
+@SFX :parasol_spawn
+wave=sine speed=2 b5 d6 g6:fade
+
+@SFX :parasol_get
+wave=triangle speed=2 g5 b5 d6 g6:fade
+
+@SFX :medal_get
+wave=pulse12 speed=2 c5 e5 g5 c6 r g5 c6:fade
 
 @SFX :dead
 wave=sine speed=4 a4 g4 f4 d4 c4:fade
