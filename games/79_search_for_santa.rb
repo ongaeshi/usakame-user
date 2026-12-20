@@ -31,6 +31,7 @@ $cfg = {
   god: arg(:god, false),
   santa_scale: arg(:santa_scale, 1.0), # 1.0 = normal, <1.0 = faster for debug
   start_caught: arg(:caught, 0),       # Debug hook: start with N Santas already caught
+  start_hp: arg(:hp, 100.0),           # Debug hook: initial warmth HP
 
   # World & Player physics
   ground_y: 276,
@@ -678,7 +679,7 @@ class GameScene
     @walk_t = 0
 
     @max_hp = $cfg[:max_hp].to_f
-    @hp = @max_hp
+    @hp = $cfg[:start_hp].to_f.clamp(1.0, @max_hp)
     @score = 0
     @santa_bonus = 0
 
@@ -1305,12 +1306,12 @@ class GameScene
 
         @santa_bonus += 5000 * @santa_caught
         @santa_state = :caught_fx
-        @santa_fx_t = 48
+        @santa_fx_t = 64
         @caught_fx_x = @santa_x
         @caught_fx_y = @santa_y
 
         sfx(:catch_santa, -1, 1.0)
-        @fx.add_hitstop(8)
+        @fx.add_hitstop(10)
         @fx.add_shake(12, 3)
         @fx.add_flash(10, 10)
         @fx.spawn_burst(@santa_x, @santa_y, 26, [10, 7, 8, 9, 12], 1.2, 4.0, 22, 42, 0.03)
@@ -1352,10 +1353,10 @@ class GameScene
       end
     elsif @santa_state == :caught_fx
       @santa_fx_t -= 1
-      @caught_fx_x += @santa_dir * 1.3
-      @caught_fx_y -= 0.75
-      if @santa_fx_t % 6 == 0
-        @fx.spawn_burst(@caught_fx_x, @caught_fx_y + 2, 4, [10, 7, 9], 0.4, 1.6, 14, 24, 0.02)
+      @caught_fx_x += @santa_dir * 0.85
+      @caught_fx_y -= 0.55
+      if @santa_fx_t % 5 == 0
+        @fx.spawn_burst(@caught_fx_x, @caught_fx_y + 2, 5, [10, 7, 9], 0.5, 1.8, 16, 28, 0.02)
       end
       if @santa_fx_t <= 0
         @santa_state = :wait
@@ -1366,7 +1367,13 @@ class GameScene
 
   def update_dead
     @result_t += 1
-    @sky.update(-0.8)
+    @sky.update(@santa_caught > 0 ? -0.35 : -0.8)
+    # Festive stardust from showcase Santas on result screen
+    if @santa_caught > 0 && @result_t % 6 == 0
+      sx = 160.0 + sin(@result_t * 0.028) * 58.0
+      sy = 68.0 + sin(@result_t * 0.062) * 7.0
+      @fx.spawn_burst(sx, sy + 4, 3, [10, 7, 9, 12], 0.4, 1.4, 16, 28, 0.015)
+    end
     if @is_demo && @result_t > 150
       run GameScene.new(:human, true)
       return
@@ -1458,28 +1465,31 @@ class GameScene
       blend(:normal)
       spr(spr_id(:santa_sleigh, (@frame / 4) % 2), @santa_x.to_i - 16, @santa_y.to_i - 8, @santa_dir < 0)
     elsif @santa_state == :caught_fx
-      a = (@santa_fx_t.to_f / 48.0).clamp(0.0, 1.0)
+      a = (@santa_fx_t.to_f / 64.0).clamp(0.0, 1.0)
       blend(:add)
-      circfill(@caught_fx_x.to_i, @caught_fx_y.to_i, 20, 10, 0.35 * a)
+      circfill(@caught_fx_x.to_i, @caught_fx_y.to_i, 24, 10, 0.42 * a)
+      circfill(@caught_fx_x.to_i, @caught_fx_y.to_i, 14, 7, 0.35 * a)
       blend(:normal)
-      if (@frame / 2) % 2 == 0
-        spr(spr_id(:santa_sleigh, (@frame / 4) % 2), @caught_fx_x.to_i - 16, @caught_fx_y.to_i - 8, @santa_dir < 0)
-      end
+      spr(spr_id(:santa_sleigh, (@frame / 4) % 2), @caught_fx_x.to_i - 16, @caught_fx_y.to_i - 8, @santa_dir < 0)
     end
 
-    # Player
-    draw_player
+    # Player (hidden on ground during victorious result showcase where player rides Santa!)
+    unless @state == :dead && @santa_caught > 0
+      draw_player
+    end
 
-    # Hazard blizzard snowflakes (crisp white + cyan halo)
-    @flakes.each do |fl|
-      fx = fl[:x].to_i
-      fy = fl[:y].to_i
-      if fl[:r] >= 3
-        circfill(fx, fy, 3, 12, 0.45)
-        circfill(fx, fy, 2, 7, 0.95)
-      else
-        circfill(fx, fy, 2, 12, 0.35)
-        rectfill(fx - 1, fy - 1, 2, 2, 7, 0.92)
+    # Hazard blizzard snowflakes (cleared on caught result screen so Santa showcase shines)
+    unless @state == :dead && @santa_caught > 0
+      @flakes.each do |fl|
+        fx = fl[:x].to_i
+        fy = fl[:y].to_i
+        if fl[:r] >= 3
+          circfill(fx, fy, 3, 12, 0.45)
+          circfill(fx, fy, 2, 7, 0.95)
+        else
+          circfill(fx, fy, 2, 12, 0.35)
+          rectfill(fx - 1, fy - 1, 2, 2, 7, 0.92)
+        end
       end
     end
 
@@ -1607,7 +1617,13 @@ class GameScene
     end
 
     # Bottom bar hint
-    if @is_demo
+    if @state == :dead
+      if @santa_caught > 0
+        print_text("MERRY CHRISTMAS!", 160, 306, 10, 8, 0.95, :center, 1)
+      else
+        print_text("STAY WARM AND CATCH SANTA!", 160, 306, 12, 8, 0.9, :center, 1)
+      end
+    elsif @is_demo
       print_text("TAP SCREEN TO EXIT DEMO", 160, 306, 7, 8, 0.85, :center, 1)
     elsif @parasol_t > 0
       print_text("PARASOL ACTIVE! GRAB FOOD TO HEAL!", 160, 306, 14, 8, 0.95, :center, 1)
@@ -1623,33 +1639,73 @@ class GameScene
     mcol = medal_color(medal)
     mspr = medal_spr(medal)
 
-    rectfill(24, 62, 272, 178, 1, 0.90)
-    rect(24, 62, 272, 178, @santa_caught > 0 ? mcol : 12, 2)
+    if @santa_caught > 0
+      # --- Open Upper Sky Showcase: Caught Santa(s) + Riding Player clearly visible! ---
+      lead_x = 160.0 + sin(@result_t * 0.028) * 58.0
+      lead_y = 68.0 + sin(@result_t * 0.062) * 7.0
+      dir_right = cos(@result_t * 0.028) >= 0.0
+      flip_s = !dir_right
+      s_frame = (@frame / 5) % 2
 
-    if @santa_caught >= 3
-      print_text("SANTA MASTER!", 160, 74, 10, 16, 1.0, :center, 0)
-    elsif @santa_caught >= 1
-      print_text("NICE HUNT!", 160, 74, mcol, 16, 1.0, :center, 0)
+      # Trailing caught Santas if 2+ caught (up to 4 extra sleighs in spaced formation)
+      extra = @santa_caught - 1
+      extra = 4 if extra > 4
+      extra.times do |idx|
+        k = idx + 1
+        lag_t = @result_t - k * 24
+        tx = 160.0 + sin(lag_t * 0.028) * 76.0
+        ty = 66.0 + sin(lag_t * 0.062 + k * 1.1) * 10.0 + (k % 2 == 0 ? -12.0 : 12.0)
+        t_flip = cos(lag_t * 0.028) < 0.0
+        blend(:add)
+        circfill(tx.to_i, ty.to_i, 15, 10, 0.20)
+        blend(:normal)
+        spr(spr_id(:santa_sleigh, (@frame / 6 + k) % 2), tx.to_i - 16, ty.to_i - 8, t_flip)
+      end
+
+      # Lead Santa Sleigh + Player riding proudly on top (1.5x scale for clear visibility!)
+      blend(:add)
+      circfill(lead_x.to_i, lead_y.to_i, 30, 10, 0.28)
+      circfill(lead_x.to_i, lead_y.to_i, 18, 7, 0.22)
+      blend(:normal)
+      # 32x16 at 1.5x = 48x24
+      spr_ext(spr_id(:santa_sleigh, s_frame), lead_x.to_i - 24, lead_y.to_i - 12, 0, 1.5, 1.5, flip_s)
+      # Player cheering on the sleigh (16x16 at 1.25x = 20x20)
+      px_off = flip_s ? 2 : -18
+      spr_ext(:player_jump, lead_x.to_i + px_off, lead_y.to_i - 22, 0, 1.25, 1.25, flip_s)
+
+      # --- Compact Lower Result Panel (y = 116..274) so upper Santa sky stays unobstructed ---
+      rectfill(20, 116, 280, 158, 1, 0.88)
+      rect(20, 116, 280, 158, mcol, 2)
+
+      title = @santa_caught >= 3 ? "SANTA MASTER!" : "SANTA CAUGHT!"
+      print_text(title, 160, 124, mcol, 16, 1.0, :center, 0)
+
+      if mspr
+        spr(mspr, 86, 146)
+        print_text(medal_label(medal), 174, 150, mcol, 8, 1.0, :center, 0)
+      end
+
+      print_text("SANTAS CAUGHT: #{@santa_caught}   SCORE: #{@score}", 160, 170, 10, 8, 1.0, :center, 0)
+      print_text("SURVIVED: #{fmt_time(@survived_frames)}   SEEN: #{@santa_spawn_count}", 160, 186, 7, 8, 1.0, :center, 0)
+      print_text("FOODS: #{@foods_eaten}   PARASOLS: #{@parasols_got}", 160, 202, 12, 8, 1.0, :center, 0)
+      print_text("1:BRONZE   2:SILVER   3+:GOLD", 160, 222, 6, 8, 0.9, :center, 0)
+
+      prompt_col = (@frame % 40) < 30 ? 7 : 6
+      print_text("Z / TAP: RETRY    X: TITLE", 160, 250, prompt_col, 8, 1.0, :center, 0)
     else
-      print_text("FROZEN...", 160, 74, 12, 16, 1.0, :center, 0)
+      # 0 catches: Frozen screen (keeps ground player visible below)
+      rectfill(24, 72, 272, 166, 1, 0.90)
+      rect(24, 72, 272, 166, 12, 2)
+      print_text("FROZEN...", 160, 84, 12, 16, 1.0, :center, 0)
+      print_text("NO MEDAL (CATCH 1+ FOR MEDAL)", 160, 110, 6, 8, 1.0, :center, 0)
+      print_text("SURVIVED: #{fmt_time(@survived_frames)}", 160, 130, 7, 8, 1.0, :center, 0)
+      print_text("SEEN: #{@santa_spawn_count}   FOODS: #{@foods_eaten}", 160, 146, 12, 8, 1.0, :center, 0)
+      print_text("SCORE: #{@score}", 160, 164, 10, 8, 1.0, :center, 0)
+      print_text("1:BRONZE   2:SILVER   3+:GOLD", 160, 184, 6, 8, 0.9, :center, 0)
+
+      prompt_col = (@frame % 40) < 30 ? 7 : 6
+      print_text("Z / TAP: RETRY    X: TITLE", 160, 214, prompt_col, 8, 1.0, :center, 0)
     end
-
-    # Medal display box
-    if mspr
-      spr(mspr, 92, 98)
-      print_text(medal_label(medal), 174, 102, mcol, 8, 1.0, :center, 0)
-    else
-      print_text("NO MEDAL (CATCH 1+ FOR MEDAL)", 160, 102, 6, 8, 1.0, :center, 0)
-    end
-
-    print_text("SANTAS CAUGHT: #{@santa_caught}", 160, 124, 10, 8, 1.0, :center, 0)
-    print_text("SURVIVED: #{fmt_time(@survived_frames)}", 160, 140, 7, 8, 1.0, :center, 0)
-    print_text("SEEN: #{@santa_spawn_count}  FOODS: #{@foods_eaten}  PARASOLS: #{@parasols_got}", 160, 156, 12, 8, 1.0, :center, 0)
-    print_text("SCORE: #{@score}", 160, 174, 10, 8, 1.0, :center, 0)
-    print_text("1:BRONZE   2:SILVER   3+:GOLD", 160, 194, 6, 8, 0.9, :center, 0)
-
-    prompt_col = (@frame % 40) < 30 ? 7 : 6
-    print_text("Z / TAP: RETRY    X: TITLE", 160, 218, prompt_col, 8, 1.0, :center, 0)
   end
 end
 
