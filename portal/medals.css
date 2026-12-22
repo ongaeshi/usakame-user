@@ -19,15 +19,15 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 8px;
-    font-size: 12px;
+    font-size: 13px;
 }
 
 .uk-sum-pill {
     display: inline-flex;
     align-items: center;
-    gap: 3px;
-    padding: 2px 7px;
-    border-radius: 4px;
+    gap: 4px;
+    padding: 3px 9px;
+    border-radius: 5px;
     border: 1px solid #5f574f;
     background: #0d1117;
     font-weight: bold;
@@ -80,64 +80,90 @@
     position: absolute;
     top: 8px;
     right: 8px;
-    padding: 3px 7px;
-    border-radius: 4px;
-    font-size: 11px;
+    padding: 5px 11px;
+    border-radius: 6px;
+    font-size: 14px;
     font-weight: bold;
-    letter-spacing: 0.03em;
+    letter-spacing: 0.05em;
     line-height: 1.2;
-    background: rgba(13, 17, 23, 0.9);
-    border: 1px solid #5f574f;
+    background: rgba(13, 17, 23, 0.92);
+    border: 2px solid #5f574f;
     color: #fff1e8;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.72);
     pointer-events: none;
 }
 
 .uk-medal-badge.is-visible {
     display: inline-flex;
     align-items: center;
-    gap: 3px;
+    gap: 5px;
 }
 
 .uk-medal-badge.uk-medal-inline {
     position: static;
     box-shadow: none;
-    padding: 2px 6px;
-    font-size: 10px;
+    padding: 3px 8px;
+    font-size: 12px;
 }
 
 .uk-medal-bronze {
-    border-color: #cd7f32;
-    color: #ffccaa;
+    background: linear-gradient(135deg, rgba(96, 48, 22, 0.96), rgba(44, 22, 12, 0.96));
+    border-color: #e08e45;
+    color: #ffd8b8;
+    box-shadow: 0 0 10px rgba(224, 142, 69, 0.35), 0 3px 8px rgba(0, 0, 0, 0.75);
 }
 
 .uk-medal-silver {
-    border-color: #c2c3c7;
-    color: #fff1e8;
+    background: linear-gradient(135deg, rgba(72, 84, 102, 0.96), rgba(34, 40, 52, 0.96));
+    border-color: #e2e8f0;
+    color: #ffffff;
+    box-shadow: 0 0 10px rgba(226, 232, 240, 0.35), 0 3px 8px rgba(0, 0, 0, 0.75);
 }
 
 .uk-medal-gold {
+    background: linear-gradient(135deg, rgba(120, 78, 8, 0.97), rgba(56, 36, 4, 0.97));
     border-color: #ffec27;
     color: #ffec27;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+    box-shadow: 0 0 14px rgba(255, 236, 39, 0.48), 0 3px 8px rgba(0, 0, 0, 0.78);
 }
 
 .uk-medal-crown {
+    background: linear-gradient(135deg, rgba(118, 24, 76, 0.97), rgba(52, 14, 46, 0.97));
     border-color: #ff77a8;
     color: #ff77a8;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+    box-shadow: 0 0 14px rgba(255, 119, 168, 0.5), 0 3px 8px rgba(0, 0, 0, 0.78);
 }
 
 .uk-medal-played {
+    padding: 3px 7px;
+    border-width: 1px;
+    border-radius: 4px;
     border-color: #5f574f;
+    background: rgba(13, 17, 23, 0.88);
     color: #c2c3c7;
     font-size: 10px;
+    letter-spacing: 0.03em;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
+}
+
+.uk-sum-pill.uk-medal-bronze,
+.uk-sum-pill.uk-medal-silver,
+.uk-sum-pill.uk-medal-gold,
+.uk-sum-pill.uk-medal-crown {
+    box-shadow: none;
+    text-shadow: none;
 }
 
 .card.uk-card-gold {
-    border-color: #ffa300;
+    border-color: #ffec27;
+    box-shadow: 0 0 12px rgba(255, 236, 39, 0.22);
 }
 
 .card.uk-card-crown {
     border-color: #ff77a8;
+    box-shadow: 0 0 12px rgba(255, 119, 168, 0.26);
 }
 
 .card.uk-card-hidden {
