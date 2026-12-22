@@ -24,15 +24,15 @@ Phase 6（[`engine_feedback_phase6.md`](engine_feedback_phase6.md)）および P
 
 ---
 
-## 2. 次期エンジン・mrubyedge・CLI 改善要望サマリ（優先度別）
+## 2. 次期エンジン・mrubyedge・CLI 改善要望サマリ（優先度別） 【全5項目対応済み】
 
-| 優先度 | カテゴリ | 改善要望タイトル | 主な効果・解決する課題 |
-| :---: | :--- | :--- | :--- |
-| **高** | mrubyedge / ドキュメント | **`Array#[start, len]`（2引数スライス）の実装またはドキュメント修正** | `docs/mrubyedge_api.md` の推奨代替に従った `@hand[0, 7]` が期待通りに動作せずロン判定がサイレントに不発となった問題を防ぐ |
-| **高** | 検証スクリプト | **`scripts/verify_game.py` の禁止メソッド一覧を mrubyedge v2.2.0 (`ruby-compat`) へ同期** | 公式対応済みの `Array#include?` / `shuffle` / `Hash#key?` が `[FORBIDDEN]` で弾かれる二重基準を解消する |
-| **中** | mrubyedge | **複数行 `attr_reader` ＆ 暗黙キーワードハッシュ引数（`f(a, k: v)` → `opts = {}`）の互換性向上** | 標準 Ruby 感覚で書いた構文が実行時エラーや引数欠落になる罠を減らす |
-| **中** | CLI UX / 並列検証 | **`uk check --seeds` の進捗表示（`4/20 seeds done...`）と並列プロセス競合ガイド** | 重い探索ロジックを含むゲームで `--jobs auto` 実行中に「進んでいるのかハングしたのか」が判別でき、無駄な待機やキャンセルを防げる |
-| **低** | ドキュメント | **`docs/api.md` への `@MUSIC` 4ch MML 構文リファレンス追記** | `ch0 wave=... T132 L8 O5 ...` の正確な書式を既存ゲーム参照なしで即座に記述できるようにする |
+| 優先度 | ステータス | カテゴリ | 改善要望タイトル | 主な効果・解決する課題 |
+| :---: | :---: | :--- | :--- | :--- |
+| **高** | ✅ 対応済み | mrubyedge / ドキュメント | **`Array#[start, len]`（2引数スライス）の実装またはドキュメント修正** | `docs/mrubyedge_api.md` の推奨代替に従った `@hand[0, 7]` が期待通りに動作せずロン判定がサイレントに不発となった問題を防ぐ |
+| **高** | ✅ 対応済み | 検証スクリプト | **`scripts/verify_game.py` の禁止メソッド一覧を mrubyedge v2.2.0 (`ruby-compat`) へ同期** | 公式対応済みの `Array#include?` / `shuffle` / `Hash#key?` が `[FORBIDDEN]` で弾かれる二重基準を解消し、未実装の `compact!` / `shuffle!` / `eval` / `require` / 動的シンボル補間 `:"...#{}"` のみを検知するよう同期済み |
+| **中** | ✅ 対応済み | mrubyedge / ドキュメント | **複数行 `attr_reader` ＆ 暗黙キーワードハッシュ引数（`f(a, k: v)` → `opts = {}`）の互換性向上** | 標準 Ruby 感覚で書いた構文が実行時エラーや引数欠落になる罠を減らす |
+| **中** | ✅ 対応済み | CLI UX / 並列検証 | **`uk check --seeds` の進捗表示（`4/20 seeds done...`）と並列プロセス競合ガイド** | 重い探索ロジックを含むゲームで `--jobs auto` 実行中に「進んでいるのかハングしたのか」が判別でき、無駄な待機やキャンセルを防げる |
+| **低** | ✅ 対応済み | ドキュメント | **`docs/api.md` への `@MUSIC` 4ch MML 構文リファレンス追記** | `ch0 wave=... T132 L8 O5 ...` の正確な書式を既存ゲーム参照なしで即座に記述できるようにする |
 
 ---
 
@@ -111,3 +111,20 @@ Phase 6（[`engine_feedback_phase6.md`](engine_feedback_phase6.md)）および P
    - **直行・時間短縮引数の標準化**（`phase: arg(:phase, ...)`、`santa_scale` 等のデバッグ用タイムスケール、`--jobs auto` 並列競合を避ける直列実行ガイド）。
 3. **`BotInput` 共通パターンの整理（またはエンジン側テスト入力注入の検討）**:
    - `bot=idle` / `mash` / `human` をクラスベースシーンで簡潔に書ける軽量ヘルパー／テンプレートをスキル・リファレンスに整備し、毎回 `down?` / `pressed?` を書き直す手間を削減する。
+
+---
+
+## 5. 対応完了サマリ（Phase 7 実装・ドキュメント更新記録）
+
+1. **`Array#[start, len]` / `Array#[a..b]` / `Array#slice` の CRuby 互換補完（`src/main.rs`, `src/tests.rs`, `docs/mrubyedge_api.md`, `AGENTS.md`）**
+   - `register_array_extensions` を追加し、単一添字・負添字・2引数スライス（`arr[start, len]`）・Range スライス（`arr[a..b]`, `arr[a...b]`）・`Array#slice` を CRuby 互換で実装した。
+2. **複数行 `attr_reader` ＆ 暗黙ハッシュ引数（`f(x, k: v)`）の注意点追記（`docs/mrubyedge_api.md`, `AGENTS.md`）**
+   - mrubyedge v2.2.0 側の仕様制約として、1行ごとの `attr_reader` 分割および明示ハッシュ `f(x, { k: v })` の回避パターンを明記した。
+3. **`uk check --seeds` の進捗表示 ＆ `-q`/`--quiet` 追加（`src/cli.rs`, `src/main.rs`, `src/tests.rs`）**
+   - 複数シード実行時に `stderr` へ `[uk check --seeds] 4/20 seeds done (1.2s)` 形式で進捗を出力する機能と、抑制用の `-q` / `--quiet` オプションを追加した（30 シード超ではステップ間引き＋1秒間隔で過密出力を防止）。
+4. **`docs/api.md` の `@MUSIC` 4ch MML リファレンス追記 ＆ サウンド実装状況更新**
+   - `ch0`〜`ch3`・`wave=`・`vol=`・`T`/`L`/`O`/`>`/`<`・音価密着ルール・付点・エフェクト・`uk sfx --check-only` 検証の仕様を追記し、古くなっていた「未実装」表記を修正した。
+5. **`usakame-gamedev` スキル更新 ＆ 自律開発アーキテクチャドキュメント新設（`.agents/skills/usakame-gamedev/`, `docs/autonomous_gamedev.md`, `README.md`）**
+   - `uk_verify_once(scene)` テンプレート、`phase` / `time_scale` 引数、`@cur`/`@prev` エッジ検出付き `BotInput` テンプレート、`--jobs auto` の並列競合回避ガイドを反映し、自律開発基盤全体をまとめた [docs/autonomous_gamedev.md](../autonomous_gamedev.md) を作成した。
+6. **`scripts/verify_game.py` の mrubyedge v2.2.0 (`ruby-compat`) 同期（本リポジトリ側対応完了）**:
+   - `FORBIDDEN_METHODS` から v2.2.0 で対応済みの14メソッド（`sample`, `shuffle`, `reverse`, `delete`, `key?`, `include?`, `fetch`, `dig`, `gsub`, `sub`, `even?`, `odd?`, `upto`, `downto`）を除外し、未実装の `compact!` / `shuffle!`、`eval` / `require`、および動的シンボル補間 `:"...#{}"` の検出を追加して `AGENTS.md`・`docs/mrubyedge_api.md` と基準を一本化した。

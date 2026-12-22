@@ -21,23 +21,16 @@ from pathlib import Path
 FORBIDDEN_TOPLEVEL_APIS = {
     "play",
     "sleep",
+    "eval",
+    "require",
 }
 
+# Methods confirmed unimplemented in mrubyedge v2.2.0 (with `ruby-compat` enabled).
+# Note: Array#include? / shuffle / sample / reverse / delete / dig, Hash#key? / fetch / dig,
+# String#gsub / sub / reverse, Integer#upto / downto / even? / odd? are supported in v2.2.0.
 FORBIDDEN_METHODS = {
-    "sample",
-    "shuffle",
-    "reverse",
-    "delete",
-    "key?",
-    "include?",
-    "fetch",
-    "dig",
-    "gsub",
-    "sub",
-    "even?",
-    "odd?",
-    "upto",
-    "downto",
+    "compact!",
+    "shuffle!",
 }
 
 SPRITE_HEADER_RE = re.compile(r"^@SPRITE\s+(\S+)\s+(\d+)x(\d+)\b")
@@ -371,8 +364,13 @@ class RubyLexer:
             if not is_ternary_colon and nxt in ('"', "'"):
                 start_line, start_col = self.line, self.col
                 self._advance()
+                before_len = len(self.tokens)
                 self._scan_quoted(nxt, nxt == '"')
-                self.tokens[-1] = Token("SYMBOL", self.tokens[-1].value, start_line, start_col)
+                has_interp = nxt == '"' and any(
+                    t.kind == "OP" and t.value == "#{" for t in self.tokens[before_len:]
+                )
+                kind = "DYN_SYMBOL" if has_interp else "SYMBOL"
+                self.tokens[-1] = Token(kind, self.tokens[-1].value, start_line, start_col)
                 return
             if not is_ternary_colon and (nxt.isalpha() or nxt == "_"):
                 start_line, start_col = self.line, self.col
@@ -523,7 +521,15 @@ def scan_ruby_code(code: str) -> list[str]:
             i += 1
             continue
 
-        # Check method calls: `.sample`, `.shuffle`, etc.
+        # Check dynamic symbol interpolation `:"prefix_#{var}"` (OP_INTERN unimplemented in mrubyedge)
+        if tok.kind == "DYN_SYMBOL":
+            errors.append(
+                f'[FORBIDDEN] line {tok.line}: dynamic symbol interpolation (:"...#{{...}}") in {line_preview(tok.line)}'
+            )
+            i += 1
+            continue
+
+        # Check method calls: `.compact!`, `.shuffle!`, etc.
         if tok.kind == "IDENT" and prev_tok and prev_tok.value in (".", "&."):
             if tok.value in FORBIDDEN_METHODS:
                 errors.append(f"[FORBIDDEN] line {tok.line}: .{tok.value} in {line_preview(tok.line)}")
