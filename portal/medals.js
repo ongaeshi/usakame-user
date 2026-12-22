@@ -225,9 +225,10 @@
 
       if (state.rank > 0) {
         var meta = MEDAL_META[state.rank] || MEDAL_META[1];
-        badge.textContent = meta.icon + " " + meta.label;
+        badge.textContent = meta.icon;
         badge.classList.add(meta.cls, "is-visible");
         badge.setAttribute("title", "Earned " + meta.label + " medal");
+        badge.setAttribute("aria-label", meta.label + " medal");
         card.classList.add("uk-card-medal");
         if (state.rank === 3) card.classList.add("uk-card-gold");
         if (state.rank === 4) card.classList.add("uk-card-crown");
