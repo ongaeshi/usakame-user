@@ -714,6 +714,36 @@ class BotInput
 end
 
 # ==============================================================================
+# Medal Evaluation (0: none, 1: bronze, 2: silver, 3: gold)
+# ==============================================================================
+def evaluate_medal(cleared, total_frames, hp, max_hp)
+  return 0 unless cleared
+  return 3 if total_frames <= 7200 || hp >= (max_hp * 0.7).to_i
+  return 2 if total_frames <= 10800 || hp >= (max_hp * 0.4).to_i
+  1
+end
+
+def medal_label(rank)
+  return "GOLD MEDAL" if rank == 3
+  return "SILVER MEDAL" if rank == 2
+  return "BRONZE MEDAL" if rank == 1
+  ""
+end
+
+def medal_short(rank)
+  return "GOLD" if rank == 3
+  return "SILVER" if rank == 2
+  return "BRONZE" if rank == 1
+  ""
+end
+
+def medal_color(rank)
+  return 10 if rank == 3
+  return 7 if rank == 2
+  9
+end
+
+# ==============================================================================
 # TitleScene (320x240, Tap [PLAY] & [AUTO DEMO], High-Duty Blink, Save Summary)
 # ==============================================================================
 class TitleScene
@@ -723,6 +753,7 @@ class TitleScene
     @clears = save_get(:clears, 0).to_i
     @best_sword = save_get(:best_sword, 1).to_i
     @best_time = save_get(:best_time, 0).to_i
+    @best_medal = save_get(:best_medal, 0).to_i
     stop_music
   end
 
@@ -800,9 +831,10 @@ class TitleScene
     print_text("[ AUTO DEMO ]", 219, 134, 7, 8, 1.0, :center, 0)
 
     # Persistent record footer
-    rec = "BEST: ST#{@best_stage} / SWORD Lv#{@best_sword} / CLEAR:#{@clears}"
+    rec = "BEST: ST#{@best_stage} / SWD Lv#{@best_sword} / CLR:#{@clears}"
     rec += " (#{fmt_time(@best_time)})" if @best_time > 0
-    print_text(rec, 160, 224, 6, 8, 1.0, :center, 0)
+    rec += " [#{medal_short(@best_medal)}]" if @best_medal > 0
+    print_text(rec, 160, 224, @best_medal > 0 ? medal_color(@best_medal) : 6, 8, 1.0, :center, 0)
   end
 end
 
@@ -836,6 +868,7 @@ class GameScene
     @silk_hints = 0
     @cleared = false
     @dead = false
+    @medal_rank = 0
     @end_timer = 0
     @stage_clear_timer = 0
 
@@ -1067,7 +1100,10 @@ class GameScene
           save_set(:best_time, @total_frames) if best_t == 0 || @total_frames < best_t
           best_sw = save_get(:best_sword, 1).to_i
           save_set(:best_sword, @sword_lv) if @sword_lv > best_sw
-          trace_event(:clear, { stage: @stage_num, score: @score, frames: @total_frames, sword_lv: @sword_lv })
+          @medal_rank = evaluate_medal(true, @total_frames, @hp, @max_hp)
+          prev_medal = save_get(:best_medal, 0).to_i
+          save_set(:best_medal, @medal_rank) if @medal_rank > prev_medal
+          trace_event(:clear, { stage: @stage_num, score: @score, frames: @total_frames, sword_lv: @sword_lv, medal: @medal_rank })
         end
       end
       return
@@ -2124,19 +2160,22 @@ class GameScene
   end
 
   def draw_end_overlay
-    rectfill(36, 62, 248, 116, 0, 0.88)
+    rectfill(36, 58, 248, 124, 0, 0.88)
     border = @cleared ? 10 : 8
-    rect(36, 62, 248, 116, border, 2)
+    rect(36, 58, 248, 124, border, 2)
     if @cleared
-      print_text("旅の完全クリア！", 160, 74, 10, 16, 1.0, :center, 0)
-      print_text("魔女シルクとヒルカの冒険は続く…", 160, 98, 14, 8, 1.0, :center)
+      print_text("旅の完全クリア！", 160, 68, 10, 16, 1.0, :center, 0)
+      print_text("魔女シルクとヒルカの冒険は続く…", 160, 92, 14, 8, 1.0, :center)
     else
-      print_text("GAME OVER", 160, 74, 8, 16, 1.0, :center, 0)
-      print_text("剣を鍛え、二葉を狙ってリベンジだ！", 160, 98, 7, 8, 1.0, :center)
+      print_text("GAME OVER", 160, 68, 8, 16, 1.0, :center, 0)
+      print_text("剣を鍛え、二葉を狙ってリベンジだ！", 160, 92, 7, 8, 1.0, :center)
     end
-    print_text("SCORE: #{@score}  SWD:Lv#{@sword_lv}  WEAK:#{@weak_hits}", 160, 120, 7, 8, 1.0, :center)
-    print_text("TIME: #{fmt_time(@total_frames)}  STAGE: #{@stage_num}/3", 160, 134, 12, 8, 1.0, :center)
-    print_text("PRESS Z / TAP TO TITLE", 160, 156, 10, 8, 1.0, :center)
+    print_text("SCORE: #{@score}  SWD:Lv#{@sword_lv}  WEAK:#{@weak_hits}", 160, 112, 7, 8, 1.0, :center)
+    print_text("TIME: #{fmt_time(@total_frames)}  STAGE: #{@stage_num}/3", 160, 126, 12, 8, 1.0, :center)
+    if @medal_rank > 0
+      print_text("EARNED: #{medal_label(@medal_rank)}", 160, 142, medal_color(@medal_rank), 8, 1.0, :center, 0)
+    end
+    print_text("PRESS Z / TAP TO TITLE", 160, 162, 10, 8, 1.0, :center)
   end
 end
 
@@ -2178,6 +2217,13 @@ def uk_verify_once(_scene)
   if standing_slash_top <= leaf_bottom
     raise "Standing slash should not reach Giant Futabi leaf weakpoint! standing_top=#{standing_slash_top}, leaf_bottom=#{leaf_bottom}"
   end
+
+  # 3. Medal evaluation rules
+  raise "Medal none failed" unless evaluate_medal(false, 1000, 100, 100) == 0
+  raise "Medal bronze failed" unless evaluate_medal(true, 12000, 20, 100) == 1
+  raise "Medal silver failed" unless evaluate_medal(true, 9000, 30, 100) == 2
+  raise "Medal gold (time) failed" unless evaluate_medal(true, 6000, 20, 100) == 3
+  raise "Medal gold (hp) failed" unless evaluate_medal(true, 12000, 80, 100) == 3
 
   true
 end

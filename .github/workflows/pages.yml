@@ -6,6 +6,7 @@ on:
     paths:
       - "games/**"
       - "images/**"
+      - "portal/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -70,7 +71,9 @@ jobs:
           mapfile -t games < <(printf '%s\n' ./games/*.rb | LC_ALL=C sort -r)
           xvfb-run -a ./_usakame/target/release/uk export web ./dist "${games[@]}" \
             --release \
-            --title "Usakame Games"
+            --title "Usakame Games" \
+            --portal-script ./portal/medals.js \
+            --portal-css ./portal/medals.css
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

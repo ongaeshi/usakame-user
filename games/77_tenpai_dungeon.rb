@@ -992,6 +992,29 @@ module MahjongEngine
 end
 
 # ==============================================================================
+# MEDAL EVALUATION (0: none, 1: bronze, 2: silver, 3: gold)
+# ==============================================================================
+def evaluate_medal(cleared_all, total_score, total_yakumans)
+  return 0 unless cleared_all
+  return 3 if total_yakumans >= 1 || total_score >= 45000
+  return 2 if total_score >= 25000
+  1
+end
+
+def medal_label(rank)
+  return "GOLD MEDAL" if rank == 3
+  return "SILVER MEDAL" if rank == 2
+  return "BRONZE MEDAL" if rank == 1
+  ""
+end
+
+def medal_color(rank)
+  return 10 if rank == 3
+  return 7 if rank == 2
+  9
+end
+
+# ==============================================================================
 # VERIFICATION & BALANCE HOOKS
 # ==============================================================================
 def uk_verify_once(_scene = nil)
@@ -1037,6 +1060,13 @@ def uk_verify_once(_scene = nil)
 
   raise "uk_verify_once: expected 5 floors" unless $floors.size == 5
   raise "uk_verify_once: expected 3 builds" unless $builds.size == 3
+
+  # 7. Medal evaluation rules
+  raise "uk_verify_once: medal none failed" unless evaluate_medal(false, 99999, 1) == 0
+  raise "uk_verify_once: medal bronze failed" unless evaluate_medal(true, 18000, 0) == 1
+  raise "uk_verify_once: medal silver failed" unless evaluate_medal(true, 25000, 0) == 2
+  raise "uk_verify_once: medal gold (score) failed" unless evaluate_medal(true, 45000, 0) == 3
+  raise "uk_verify_once: medal gold (yakuman) failed" unless evaluate_medal(true, 12000, 1) == 3
   true
 end
 
@@ -1397,6 +1427,7 @@ class TitleScene
     end
     @best_score = save_get("best_score", 0).to_i
     @best_floor = save_get("best_floor", 0).to_i
+    @best_medal = save_get(:best_medal, 0).to_i
     @demo_tiles = [
       { id: 0, red: false }, { id: 4, red: true }, { id: 8, red: false },
       { id: 9, red: false }, { id: 13, red: true }, { id: 17, red: false },
@@ -1492,7 +1523,9 @@ class TitleScene
     print_text("SWAP UP TO 5 TILES & BEAT THE TARGET SCORE!", 240, 64, 11, 8, 1.0, :center, 0)
 
     if @best_score > 0
-      print_text("BEST: #{@best_score}   MAX FLOOR: #{@best_floor}/5", 240, 80, 15, 8, 1.0, :center, 0)
+      best_line = "BEST: #{@best_score}   MAX FLOOR: #{@best_floor}/5"
+      best_line += "   [#{medal_label(@best_medal)}]" if @best_medal > 0
+      print_text(best_line, 240, 80, @best_medal > 0 ? medal_color(@best_medal) : 15, 8, 1.0, :center, 0)
     else
       print_text("SELECT YOUR CHARM BUILD (←/→ OR TAP)", 240, 80, 6, 8, 1.0, :center, 0)
     end
@@ -2063,6 +2096,11 @@ class GameScene
     save_set("best_score", @total_score) if @total_score > best_sc
     best_fl = save_get("best_floor", 0).to_i
     save_set("best_floor", @floor) if @floor > best_fl
+    @medal_rank = evaluate_medal(@phase == :victory, @total_score, @total_yakumans)
+    if @medal_rank > 0
+      prev_medal = save_get(:best_medal, 0).to_i
+      save_set(:best_medal, @medal_rank) if @medal_rank > prev_medal
+    end
   end
 
   def update
@@ -2449,6 +2487,9 @@ class GameScene
     print_text("TOTAL SCORE: #{@total_score}   FLOOR: #{@floor}/5", 240, 82, 7, 8, 1.0, :center, 0)
     print_text("WINS: #{@total_wins}   YAKUMAN: #{@total_yakumans}", 240, 104, 11, 8, 1.0, :center, 0)
     print_text("SWAPS USED: #{@total_swaps_used}   SAVED: #{@total_swaps_saved}", 240, 124, 15, 8, 1.0, :center, 0)
+    if @medal_rank.to_i > 0
+      print_text("EARNED: #{medal_label(@medal_rank)}", 240, 152, medal_color(@medal_rank), 12, 1.0, :center, 0)
+    end
 
     rectfill(100, 198, 130, 28, 3)
     rect(100, 198, 130, 28, 10, 2)
