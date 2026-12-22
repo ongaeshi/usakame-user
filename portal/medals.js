@@ -2,7 +2,7 @@
  * Reads each game's localStorage save JSON via `data-save-key` and renders:
  *   - Per-card medal badges (Bronze / Silver / Gold / Crown) and Played indicator
  *   - Portal header medal summary counts
- *   - Filter controls (ALL / MEDAL / UNEARNED / PLAYED)
+ *   - Filter controls (ALL / MEDAL / UNEARNED / UNPLAYED)
  */
 (function () {
   "use strict";
@@ -84,7 +84,7 @@
       { id: "all", label: "ALL" },
       { id: "medal", label: "MEDAL" },
       { id: "unearned", label: "UNEARNED" },
-      { id: "played", label: "PLAYED" }
+      { id: "unplayed", label: "UNPLAYED" }
     ];
 
     defs.forEach(function (def) {
@@ -157,9 +157,9 @@
       if (currentFilter === "medal") {
         show = rank > 0;
       } else if (currentFilter === "unearned") {
-        show = rank === 0;
-      } else if (currentFilter === "played") {
-        show = played;
+        show = played && rank === 0;
+      } else if (currentFilter === "unplayed") {
+        show = !played && rank === 0;
       }
       if (show) {
         card.classList.remove("uk-card-hidden");
