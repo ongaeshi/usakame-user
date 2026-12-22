@@ -167,7 +167,7 @@ Phase 3 に引き続き、**ゲームバランスやエンティティ仕様の�
 
 ## Phase6.1 (75-76) 2026-12-17
 
-`usakame-sketchbook` 上で `/usakame-gamedev` 自律開発ワークフローにより高い完成度で仕上がった2本（`parry_knight.rb` / `catch_santa.rb`）を選抜昇格し、最新のクラスベースシーン構成（`TitleScene` / `GameScene` / `EffectSystem` + `$cfg` + タップ `[ AUTO DEMO ]` + `save_set` ハイスコア保存）へ全面リファクタリングして収録。開発セッションの振り返りと改善要望を `docs/engine_feedback_6_1.md` に記録する。
+`usakame-sketchbook` 上で `/usakame-gamedev` 自律開発ワークフローにより高い完成度で仕上がった2本（`parry_knight.rb` / `catch_santa.rb`）を選抜昇格し、最新のクラスベースシーン構成（`TitleScene` / `GameScene` / `EffectSystem` + `$cfg` + タップ `[ AUTO DEMO ]` + `save_set` ハイスコア保存）へ全面リファクタリングして収録。開発セッションの振り返りと改善要望を `docs/engine_feedback_phase6_1.md` に記録する。
 
 | No. | Status | File | タイトル & コンセプト | 解像度 | 自律チューニング検証軸・サウンド個性・設計メモ |
 | :---: | :---: | :--- | :--- | :---: | :--- |
@@ -176,7 +176,7 @@ Phase 3 に引き続き、**ゲームバランスやエンティティ仕様の�
 
 ---
 
-## Phase7 (77–) 2026-12-18
+## Phase7 (77-80) 2026-12-18
 
 Phase 6（`docs/engine_feedback_phase6.md`）および Phase 6.1（`docs/engine_feedback_phase6_1.md`）で整備された最新自律開発フロー（クラスベースシーン構成、`uk_verify_once(scene)` / `uk_verify(scene)` / `check_balance(scene)`、`--jobs auto`、`--stop-on-event`、`time_to_first_death`、`--trace-vars @ivar`、`--capture-on`＋`--capture-pad`、`uk map --grid`、`uk browser --pad` 対応）をフル活用し、1本ずつ企画・制作・定量調整・検収して積み上げていくフェーズ。
 

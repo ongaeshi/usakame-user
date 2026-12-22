@@ -1,10 +1,10 @@
 # Usakame Games Collection
 
-ゲームエンジン **[Usakame](https://github.com/ongaeshi/usakame) (`uk`)** で構築された、1ファイル完結のゲーム＆ビジュアルトイコレクションです（Phase 1〜6.1 の全76タイトル＋Ver.2 リメイク2本、計78本）。
+ゲームエンジン **[Usakame](https://github.com/ongaeshi/usakame) (`uk`)** で構築された、1ファイル完結のゲーム＆ビジュアルトイコレクションです（Phase 1〜7 の全80タイトル＋Ver.2 リメイク2本、計82本）。
 
 ## ドキュメント・ショーケース
 
-* **[ゲームショーケース (docs/games_showcase.md)](docs/games_showcase.md)**: 全76タイトル＋Ver.2 2本の遊びどころ・技術的工夫点・スクリーンショットまとめ
+* **[ゲームショーケース (docs/games_showcase.md)](docs/games_showcase.md)**: 全80タイトル＋Ver.2 2本の遊びどころ・技術的工夫点・スクリーンショットまとめ
 * **エンジンフィードバック（全バージョン）**:
   * [Phase 1 (No.01–30)](docs/engine_feedback.md)
   * [Phase 2 (No.31–40)](docs/engine_feedback_phase2.md)
@@ -13,7 +13,8 @@
   * [Phase 5 (No.61–70)](docs/engine_feedback_phase5.md)
   * [Phase 5.5 (AI自律調整ループ基盤)](docs/engine_feedback_phase5_5.md)
   * [Phase 6 (No.71–74 自律反復チューニング編)](docs/engine_feedback_phase6.md)
-  * [Phase 6.1 (No.75–76 スケッチブック昇格・専用背景＠BG編)](docs/engine_feedback_6_1.md)
+  * [Phase 6.1 (No.75–76 スケッチブック昇格・専用背景＠BG編)](docs/engine_feedback_phase6_1.md)
+  * [Phase 7 (No.77–80 最新自律フロー実戦編)](docs/engine_feedback_phase7.md)
 
 ## 実行方法
 
@@ -31,8 +32,8 @@ pwsh -NoProfile -File scripts/verify_game.ps1 games/01_grapple_ascent.rb
 
 ## ディレクトリ構成
 
-* `games/`: 78本のゲーム本体（No.01〜76＋Ver.2 2本）
-* `ROADMAP.md`: 全76本の企画リスト・進捗・設計メモ・コミット記録
+* `games/`: 82本のゲーム本体（No.01〜80＋Ver.2 2本）
+* `ROADMAP.md`: 全80本の企画リスト・進捗・設計メモ・コミット記録
 * `refs/`: 参考実装（`boss_rush.rb`, `diorama.rb`, `orb_breaker.rb`, `chrono_duel.rb` 等）
 * `docs/`: Usakame API 仕様書・mrubyedge リファレンス・ショーケース・エンジンフィードバック集
 * `scripts/verify_game.py`: 自動検証スクリプト本体（`scripts/verify_game.ps1` は互換ラッパー）
