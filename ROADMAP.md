@@ -187,3 +187,14 @@ Phase 6（`docs/engine_feedback_phase6.md`）および Phase 6.1（`docs/engine_
 | 79 | [x] | `games/79_search_for_santa.rb` | **SEARCH FOR SANTA** — 吹雪の夜空を食べ物で耐え抜き、一瞬だけ高速飛来するサンタクロースをジャンプで捕まえる我慢＆一撃捕獲アクション | 320x320 | 320×320正方形（上空の見晴らし＆スマホ縦最適）、方向左右＋1ボタンジャンプ（着地時44Fの雪埋まり硬直で連打待ちを禁止）、大量の吹雪で徐々に体温/HPが減少＆パラシュート食べ物3種（ココア/クッキー/チキン）で延命、複数軌道パターン5種（HIGH DASH/DIVING ARC/WAVE SLEIGH/FEINT CLIMB/SWOOP DROP）で上空を高速通過するサンタを高難度ジャンプで捕獲（ニアミス`SO CLOSE!`演出付き）、クラスベースシーン構成、`uk_verify_once(scene)` で全5種サンタ軌道×左右両方向の物理的可解性を自動検証、`bot=human` vs `idle`/`mash` の `--seeds 1..20 --jobs auto --stop-on-event clear,dead` 3回アブレーションで`idle`/`mash` 20/20全滅・捕獲0%に対し`human` 1飛来あたり捕獲率30%（平均約3.3回チャレンジ）へ定量調整、`--capture-on food_get,santa_spawn,catch_santa` 自動撮影、北欧3/4ワルツ4ch BGM＆サンタ飛来の鈴の音等10種 `@SFX`、タップ `[ PLAY ]`/`[ AUTO DEMO ]`・`uk browser --pad`・`save_set`（最速捕獲タイム＆遭遇回数）実装 |
 | 80 | [x] | `games/80_hiruka_and_witch.rb` | **魔女とヒルカの旅（HIRUKA & THE WITCH）** — 剣を鍛え、魔女シルクを呼んで巨大フタビーの二葉弱点を斬る横スクロール・バディヘルプアクション（全3ステージ） | 320x240 | 剣拾い開始→ダイヤ収集＆お店で剣強化（Lv1〜Lv4）→魔女シルクチュートリアル戦後に「シルクシステム（地上Z+X同時長押し詠唱：ピンチ時回復／戦闘時スターライトレーザー／非ピンチ時は回数消費なしで攻略ヒント）」解禁→小フタビー＆48×48巨大フタビー変身ボス戦（独立二葉弱点のジャンプ斬り1.5x＋上向きポゴ跳ね vs 硬い本体1軽減）の全3ステージ構成、クラスベースシーン構成、`uk_verify_once(scene)` で全3面レイアウト＆二葉弱点ジャンプ到達性・地上非到達性を自動検証、`bot=human` vs `idle`/`mash` の `--seeds 1..20 --jobs auto --stop-on-event clear,dead` 3回アブレーションで `idle`/`mash` 20/20全滅・`weak_hits=0` に対し `human` 全3面クリア率75%（平均`weak_hits=9.55`, `silk_uses=2.80`）へ定量調整、`--capture-on` 自動撮影検証、4ch道中(Gメジャー)＆ボス(Dマイナー)BGM＋17種 `@SFX`、タップ `[ PLAY ]`/`[ AUTO DEMO ]`・`uk browser --pad`・`save_set` 実装 |
 
+---
+
+## Phase8 (81–) 2026-12-23 — スマホ縦持ち特化 × ポータルメダル標準対応編
+
+Phase 7 のエンジン改善（`Array#[start, len]`、`uk check --seeds` 進捗表示、`uk export web` の `games.json` / `data-save-key` / `--portal-script` / `--portal-css`、`play.html` 上部バー固定＆`[◀ HOME]`）および `usakame-user` 側のポータルメダルシステム（`portal/medals.js`・`docs/medal_spec.md`）を前提に、**「スマホ縦持ち（iPhone 12 mini 等）で画面いっぱいに気持ちよく遊べる体験」**へ特化したゲームを制作するフェーズ。
+設計指針は [docs/phase8_mobile_portrait_guide.md](docs/phase8_mobile_portrait_guide.md) に集約し、全作品で縦長／正方形解像度（`270×420`・`240×360`・`320×320` 等）、片手タップ／ドラッグ完結または縦持ち仮想パッド最適化、および `:best_medal`（銅・銀・金）＋`uk_verify_once` 単体検証を標準搭載する。
+
+| No. | Status | File | タイトル & コンセプト | 解像度 | スマホ縦持ち操作・メダル条件・自律検証メモ |
+| :---: | :---: | :--- | :--- | :---: | :--- |
+| 81 | [ ] | `games/81_*.rb` | （企画中） | — | — |
+

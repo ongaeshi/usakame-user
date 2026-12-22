@@ -5,6 +5,8 @@
 ## ドキュメント・ショーケース
 
 * **[ゲームショーケース (docs/games_showcase.md)](docs/games_showcase.md)**: 全80タイトル＋Ver.2 2本の遊びどころ・技術的工夫点・スクリーンショットまとめ
+* **[ポータル・メダル規約 (docs/medal_spec.md)](docs/medal_spec.md)**: ブラウザ一覧（`portal/medals.js`）と連携する `:best_medal` セーブ規約
+* **[Phase 8 スマホ縦持ち特化ガイド (docs/phase8_mobile_portrait_guide.md)](docs/phase8_mobile_portrait_guide.md)**: 縦長／正方形解像度・片手タップUI・メダル標準実装チェックリスト
 * **エンジンフィードバック（全バージョン）**:
   * [Phase 1 (No.01–30)](docs/engine_feedback.md)
   * [Phase 2 (No.31–40)](docs/engine_feedback_phase2.md)
