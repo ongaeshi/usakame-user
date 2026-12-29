@@ -63,14 +63,10 @@ Usakame は **mrubyedge v2.2.0（`ruby-compat` 有効）** を採用している
   # 人間プレイの入力を --inputs 互換 JSON（シード付き・RLE圧縮）へ録画（終了時または F10 で保存）
   uk run game.rb --record play.json
   ```
-* **ゲームとエディタ（スプライト／タイルマップ）の同時起動**:
+* **ライブアセットプレビュー / 内蔵スプライトエディタ**:
   ```bash
-  uk run-with-edit game.rb
-  ```
-* **スプライトエディタ／タイルマップエディタ単体起動**:
-  ```bash
-  uk edit spr game.rb
-  uk edit map game.rb
+  uk preview game.rb       # SPR / SFX / MAP 統合ライブプレビューウィンドウを起動
+  uk edit game.rb          # 内蔵スプライトエディタを起動
   ```
 * **🤖 AI エージェントによる自動動作確認 & スクリーンショット / アセット検証**:
   画面の描画結果を画像として自律確認したい場合は、以下を実行すると指定フレーム後に PNG を保存して自動終了します（`-s` のパスを省略すると `screenshots/screenshot_001.png` へ自動連番保存されます）：

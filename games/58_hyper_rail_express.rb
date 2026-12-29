@@ -3,7 +3,8 @@ config(
   width: 480,
   height: 270,
   save_id: "hyper_rail_express",
-  save_salt: "p4g58hr7"
+  save_salt: "p4g58hr7",
+  pad: false
 )
 
 $cfg = {

@@ -3,7 +3,8 @@ config(
   width: 480,
   height: 270,
   save_id: "synth_groovebox_dx",
-  save_salt: "p4g56sg4"
+  save_salt: "p4g56sg4",
+  pad: false
 )
 
 $cfg = {

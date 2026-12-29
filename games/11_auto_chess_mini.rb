@@ -14,7 +14,8 @@ config(
   width: 256,
   height: 256,
   scale: 2.0,
-  title: "11. AUTO CHESS MINI"
+  title: "11. AUTO CHESS MINI",
+  pad: false
 )
 
 UNIT_DEFS = [

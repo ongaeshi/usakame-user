@@ -3,7 +3,8 @@ config(
   width: 320,
   height: 240,
   save_id: "falling_sand_dx",
-  save_salt: "p3g46f1b"
+  save_salt: "p3g46f1b",
+  pad: false
 )
 
 $cfg = {

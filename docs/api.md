@@ -8,10 +8,11 @@
 
 | 項目 | 仕様 |
 | :--- | :--- |
-| **仮想画面解像度** | `256 × 256` ピクセル固定 |
-| **初期ウィンドウサイズ** | `512 × 512` ピクセル（2倍スケール、リサイズ可能・アスペクト比維持） |
-| **カラーパレット** | 標準16色パレット（テキストスプライト・図形描画用）＋ フルカラーRGBA / 15-bit RGB555（PNG・絵文字スプライト用） |
-| **スプライト基本サイズ** | `16 × 16` ピクセル（標準内蔵絵文字 1,400種・テキスト・Base64 PNG対応） |
+| **仮想画面解像度** | デフォルト `256 × 256` ピクセル（`config(width:, height:)` で任意解像度に変更可能） |
+| **初期ウィンドウサイズ** | デフォルト `512 × 512` ピクセル（`config(scale:)` で表示倍率変更可能、リサイズ可能・アスペクト比維持） |
+| **カラーパレット** | 標準16色パレット（PICO-8 準拠）＋カスタムパレット（`@PALETTE` / `pal_bank`）＋フルカラーRGBA / 15-bit RGB555（PNG・絵文字・`@BG` 背景用） |
+| **スプライトサイズ** | 基本 `16 × 16` ピクセル（`8x8`〜`48x48` 等の可変サイズ、`@PALETTE` カスタムパレット、`config(sprite_scale:)`、標準内蔵絵文字 1,400種・テキスト・Base64 PNG 対応） |
+| **内蔵フォント** | 8px 美咲ゴシック（デフォルト） / 16px 東雲ゴシック（`config(text_size: 16)` または `print_text` 第5引数で指定可能）＋ Twemoji 絵文字 |
 | **フレームレート** | 約 60 FPS |
 | **スクリプト言語** | Ruby（mrubyedge / mruby-compiler2 によるバイトコード実行） |
 
@@ -143,6 +144,8 @@ end
 | **`blend`** | `(mode = :normal)` | `nil` | 以降の描画のブレンドモードを切り替えます。`:normal`（通常、デフォルト）、`:add`（加算合成：光・炎・花火など）、`:mul` / `:multiply`（乗算合成：影・暗闇・環境光など）、`:erase`（消しゴム・くり抜き合成：`:gpu` サーフェスでは `Dst * (1 - SrcAlpha)` で穴を開け、`:pixel` サーフェスでは `alpha >= 0.5` のピクセルを透明化）を指定できます。引数なしまたは `nil` で `:normal` に戻ります。 |
 | **`pal`** | `(c0 = nil, c1 = nil)` | `nil` | パレット色 `c0` を `c1` に置き換えて以降の図形・テキスト・スプライトを描画します。16要素の配列 `pal([c0, c1, ...])` で一括設定も可能。`pal(c0, "#RRGGBB")` や `pal(c0, r, g, b)` で指定色番号のRGB値を動的に変更することもできます。引数なしで `pal()` と呼ぶとパレット置換、`palt`、および動的RGB変更をリセットします。 |
 | **`pal_bank`** | `(id = 0)` | `nil` | 以降の図形描画やテキスト描画で使用するパレットバンクを `id` に切り替えます（`@PALETTE <id>` で定義されたRGBテーブルを適用）。引数なしで `pal_bank()` または `pal_bank(0)` と呼ぶとシステム標準パレット（PICO-8 16色）に戻します。なお、`spr_bank(id)` を呼び出した際も、同番号の `@PALETTE id` が定義されていれば自動的にパレットが連動します。 |
+| **`spr_bank`** | `(id = 0)` | `nil` | `spr` / `spr_ext` / `spr_clip` が参照するスプライトバンクを `id` に切り替えます（省略時 `0`）。同番号の `@PALETTE <id>` が定義されている場合は、描画パレットバンクも自動的に連動して切り替わります。 |
+| **`map_bank`** | `(id = 0)` | `nil` | `map` 描画時にタイルIDの参照先として使用するスプライトバンクを `id` に切り替えます（省略時 `0`）。 |
 | **`palt`** | `(col = nil, t = true)` | `nil` | スプライト描画時にパレット色 `col` を透明（`t = true`）または不透明（`t = false`）として扱うか設定します。引数なしで `palt()` と呼ぶとリセットします（元から透明な `.` ピクセルは常に透明）。 |
 | **`pset`** | `(x = 0, y = 0, col = 7, alpha = 1.0)` | `nil` | 座標 `(x, y)` に色 `col` で `1 × 1` ピクセルの点を描画します。`alpha`（`0.0`〜`1.0`）で不透明度を指定できます。 |
 | **`line`** | `(x0 = 0, y0 = 0, x1 = 0, y1 = 0, col = 7, width = 1, alpha = 1.0)` | `nil` | 始点 `(x0, y0)` から終点 `(x1, y1)` まで直線を色 `col` で描画します。`width <= 1` はブレゼンハム `1px`、`width >= 2` は丸端点カプセル形状の太線として重複ピクセルなしで描画されます。`alpha`（`0.0`〜`1.0`）で不透明度を指定できます。 |
@@ -210,19 +213,52 @@ end
 > [!NOTE]
 > 将来 4 ボタンに拡張する際はアクションボタンとして整数 `3`, `4` を追加予定です。現時点では `1`, `2` 以外の整数（`0` や `3` 以上）を渡すと `ArgumentError` が発生します。
 
-### 2.4 システム・実行時引数・リスタートAPI
+### 2.4 システム設定（`config`）・実行時引数・リスタートAPI
 
 | メソッド / 定数 | 引数とデフォルト値 | 戻り値 / 型 | 説明 |
 | :--- | :--- | :--- | :--- |
+| **`config`** | `(opts)` | `nil` | 仮想画面解像度・表示倍率・フォントサイズ・タイトル・標準パレット・セーブID等のエンジン設定を行います（通常はスクリプト冒頭のトップレベルで呼び出します）。対応キーは下表を参照してください。 |
 | **`fps`** | `()` | `Integer` | 現在のフレームレート（FPS）を返します。 |
+| **`wasm?`** | `()` | `true` / `false` | WebAssembly（ブラウザ）環境で実行中なら `true`、ネイティブ環境なら `false` を返します。 |
 | **`restart`** / **`reset`** | `()` | `nil` | ゲームを先頭からリスタートし、シーン状態、グローバル変数やタイルマップ、再生音を初期状態に初期化します（起動時引数は維持されます）。 |
 | **`arg`** | `(key, default = nil)` | `default` の型に応じた値 | CLI の `-a key=val` / `--arg key=val`（`=val` 省略時は `"1"`）または `<script.rb>` 直後の `key=val` 引数を取得します。`key` は `:stage` / `"stage"` のどちらでも指定でき、未指定時は `default` をそのまま返します。 |
 | **`ARGS`** | 定数 | `Hash` (`Symbol => String`) | パース済み実行時引数の Hash 定数です（例: `{ stage: "4", god: "1" }`）。 |
-| **`ENV`** | 定数 | `Hash` (`String => String`) | OS 環境変数を格納した Hash 定数です（WebAssembly / `wasm32` 環境では空 Hash `{}`）。 |
 | **`ARGV`** / **`$ARGV`** | 定数 / グローバル変数 | `Array<String>` | `<script.rb>` より後ろに渡された位置引数の文字列配列です。 |
+| **`rand`** | `(max_or_range = nil)` | `Float` / `Integer` | 乱数を生成します（引数なし: `0.0...1.0`、整数 `max`: `0...max`、範囲 `min..max`: 範囲内の整数。`Random.rand` も利用可、`--seed` 決定論的リプレイ対応）。 |
 | **`srand`** | `(seed = nil)` | `nil` | 乱数シードを設定します（`Random.srand` も利用可、`nil` で現在時刻から初期化）。 |
 | **`trace`** | `(hash)` | `nil` | `--trace` 指定時のみ、そのフレームの任意状態（`Hash`）を記録します（通常実行時はゼロ負荷 no-op）。 |
 | **`trace_event`** | `(name, data = nil)` | `nil` | `--trace` 指定時のみ、`:clear` / `:hit` 等のイベント名と付随データを記録します（通常実行時はゼロ負荷 no-op）。 |
+
+#### `config(opts)` の対応キー一覧
+
+| キー | 型 | デフォルト値 | 説明 |
+| :--- | :--- | :--- | :--- |
+| **`width`** | `Integer` | `256` | 仮想画面の横解像度（ピクセル）。 |
+| **`height`** | `Integer` | `256` | 仮想画面の縦解像度（ピクセル）。 |
+| **`scale`** | `Float` | `2.0` | 初期ウィンドウの表示倍率（ウィンドウサイズは `width * scale` × `height * scale`）。 |
+| **`sprite_scale`** | `Float` | `1.0` | `spr` / `spr_ext` / `map` 等のデフォルト描画倍率。 |
+| **`text_size`** | `Integer` | `8`（内部値 `0`） | `print_text` / `text_width` / `text_height` のデフォルト文字サイズ。`16` 指定時のみ 16px 東雲ゴシック、それ以外（省略時含む）は 8px 美咲ゴシックを使用します。 |
+| **`title`** | `String` | `"Usakame Retro Engine"` | ウィンドウタイトルおよび Web エクスポート時のページタイトル。 |
+| **`show_fps`** / **`fps`** | `Boolean` | `false` | `true` にすると画面右下に FPS を常時表示します（実行中は `F3` キーで切り替え可能）。 |
+| **`palette`** / **`pal`** | `Integer` | `0` | 起動時に適用するカラーパレットバンク番号（`@PALETTE <id>` を適用、`0` は標準 PICO-8 16色）。 |
+| **`save_id`** | `String` / `Symbol` / `nil` | `nil` | 永続セーブデータ（`save_set` / `save_get`）用のゲーム識別子。`save_salt` とセットで指定します。 |
+| **`save_salt`** | `String` / `Symbol` / `nil` | `nil` | 永続セーブデータ用の衝突防止・互換バージョン管理ソルト文字列。`save_id` とセットで指定します。 |
+| **`pad`** | `Boolean` / `nil` | `nil` | Web 実行時（`uk browser` / `uk export web`）の仮想ゲームパッド初期表示ヒント。`false` でタッチ端末でも初期非表示（タップ／マウス専用ゲーム向け、`[PAD]` ボタンでいつでも表示可能）、`true` で常に初期表示、`nil`（省略時）でタッチ端末のみ自動表示します（CLI `--pad` や URL クエリ `?pad=1` / `?pad=0` が優先されます）。 |
+
+```ruby
+config(
+  width: 320,
+  height: 240,
+  scale: 2.0,
+  sprite_scale: 1.0,
+  text_size: 8,
+  title: "My Game",
+  show_fps: false,
+  palette: 0,
+  save_id: "my_game",
+  save_salt: "a3f8c21d"
+)
+```
 
 #### `arg(key, default = nil)` の自動型変換ルール
 引数が指定されている場合、`default` の型に合わせて自動的に変換して返します（ホットリロードや `restart` 時も引数は維持されます）。
@@ -395,9 +431,9 @@ config(
 ### 3.1 仮想スクリーンとレンダリングパイプライン
 
 1. **オフスクリーン描画**:
-   * `draw` 内の描画命令は、すべて `256 × 256` のオフスクリーンレンダーターゲット（`FilterMode::Nearest`）に対して行われます。
+   * `draw` 内の描画命令は、すべて `config(width:, height:)` で設定された仮想解像度（デフォルト `256 × 256`）のオフスクリーンレンダーターゲット（`FilterMode::Nearest`）に対して行われます。
 2. **ピクセルパーフェクト・スケーリング**:
-   * フレーム終端で実ウィンドウ（標準 `512 × 512`）のサイズを取得し、`scale = min(window_width / 256.0, window_height / 256.0)` でアスペクト比を維持したまま中央に配置（黒帯のレターボックス／ピラーボックス付き）して拡大描画します。
+   * フレーム終端で実ウィンドウ（デフォルト `512 × 512`、`config(scale:)` で変更可能）のサイズを取得し、`scale = min(window_width / screen_width, window_height / screen_height)` でアスペクト比を維持したまま中央に配置（黒帯のレターボックス／ピラーボックス付き）して拡大描画します。
 
 ### 3.2 標準16色カラーパレット
 
@@ -461,9 +497,9 @@ Usakame は用途に応じて以下の4通りのスプライト指定・定義�
 
 ```ruby
 # 直接描画
-spr("🐰", $x, $y, $flip_x, false)
+spr("🐰", $x, $y, $flip_x)
 spr("🐢", 100, 208)
-spr("⚔️", 120, 208, false, false, 45, 1.5) # 45度回転・1.5倍スケール
+spr("⚔️", 120, 208, false, nil, 45, 1.5) # 45度回転・1.5倍スケール（第5引数は一時パレット pal）
 
 __END__
 # スプライト番号に絵文字を割り当てる場合
@@ -596,7 +632,27 @@ WWWWWW
 * **`sfx(id_or_spec, channel = -1, volume = 1.0, pitch = 1.0)`**
   * 効果音を再生します。`id_or_spec` には `@SFX` の整数 ID・名前付きシンボル（`:explode` 等）、内蔵プリセットシンボル、またはインライン文字列（MML またはシンセレシピ `"wave:square freq:440->880 dur:0.15 env:decay"`）を指定できます。`-1` で停止します。
   * ユーザー定義 `@SFX :name` と内蔵プリセットが同名のときは、ユーザー定義が優先されます（プリセットの上書きが可能）。
-  * 主な内蔵プリセット: `:jump`, `:coin`, `:laser`, `:shoot`, `:explode`, `:explosion`, `:hit`, `:powerup`, `:select`, `:confirm`, `:cancel`, `:click`, `:slash`, `:splash`, `:clear`, `:gameover`, `:heal`, `:miss`, `:pause`, `:dash`, `:bell`, `:step`。
+  * 内蔵プリセット一覧（別名含む）:
+    * `:jump`（ジャンプ上昇音）
+    * `:coin` / `:pickup`（コイン・アイテム取得）
+    * `:laser` / `:shoot`（レーザー・ショット）
+    * `:explode` / `:explosion` / `:boom`（爆発）
+    * `:hit` / `:damage` / `:hurt`（打撃・被ダメージ）
+    * `:powerup`（パワーアップ）
+    * `:select` / `:blip` / `:cursor`（カーソル・選択）
+    * `:confirm` / `:ok` / `:decide`（決定）
+    * `:cancel` / `:back` / `:no`（キャンセル）
+    * `:click`（クリック・短パーカッション）
+    * `:slash` / `:sword` / `:swing` / `:cut`（斬撃・スイング）
+    * `:splash` / `:water` / `:bubble`（水しぶき・泡）
+    * `:clear` / `:win` / `:victory` / `:stage_clear`（ステージクリア・勝利）
+    * `:gameover` / `:lose`（ゲームオーバー・敗北）
+    * `:heal` / `:recover` / `:potion`（回復）
+    * `:miss` / `:error` / `:ng` / `:buzzer`（ミス・ブザー）
+    * `:pause`（ポーズ）
+    * `:dash` / `:boost` / `:warp`（ダッシュ・ワープ）
+    * `:bell` / `:chime` / `:ring`（ベル・チャイム）
+    * `:step` / `:walk` / `:footstep`（足音）
   * `channel`: `-1` で自動割り当て（全 8 チャンネル使用時は最古のスロットをボイススチール）。`0..7` でチャンネル指定。
   * `volume`: 再生音量（`0.0..=2.0`）。
   * `pitch`: ピッチ倍率（`0.25..=4.0`）。コイン連続取得やコンボ時の音階上昇演出などに使用します。
@@ -649,7 +705,7 @@ WWWWWW
 * **アセット確認・ホットリロード付きライブプレビュー CLI（`uk preview [spr|sfx|map] [script.rb]` / `uk spr` / `uk sfx` / `uk map`）**:
   * **モード切り替え規則**:
     * **非対話モード（ウィンドウを開かず即終了）**: `-s` / `-o` / `--output`（パス指定あり・省略とも）、`--wav`（パス指定あり・省略とも）、`--check-only`（`--check`）、または `uk sfx` の `--no-play`（`--headless` / `--silent`）を指定した場合（`uk preview foo.rb -s` のように `<kind>` を省略した場合は `spr` 扱いになります）。
-    * **ライブプレビューウィンドウモード（ホットリロード有効 GUI）**: 上記フラグをいずれも指定しない場合（例: `uk preview`、`uk preview foo.rb`、`uk preview spr :hero`、`uk spr`、`uk preview sfx`、`uk map :stage1`）。`<kind>` 省略時は `SPR` モード始まりで起動し、1 つのウィンドウ左上の **`[ SPR ]` `[ SFX ]` `[ MAP ]` タブ**のクリック、または **`Ctrl+Tab` / `Ctrl+Shift+Tab`** で各リソースモードを切り替えられます。対象 `.rb` および `.spr` / `.map` / `.sfx` の保存を監視してリアルタイム反映し、編集途中の構文エラーやシンボル欠損時もウィンドウを落とさず直前の正常表示を維持したまま画面上部にエラー／警告バナーを表示します。ウィンドウ内で `F12` または `S` キーを押すと現在のプレビューを自動連番 PNG 保存（`sfx` モードでは `W` キーで選択中サウンドの自動連番 WAV 保存も対応）します。
+    * **ライブプレビューウィンドウモード（ホットリロード有効 GUI）**: 上記フラグをいずれも指定しない場合（例: `uk preview`、`uk preview foo.rb`、`uk preview spr :hero`、`uk spr`、`uk preview sfx`、`uk map :stage1`）。`<kind>` 省略時は `SPR` モード始まりで起動し、1 つのウィンドウ左上の **`[ SPR ]` `[ SFX ]` `[ MAP ]` タブ**のクリック、または **`Ctrl+Tab` / `Ctrl+Shift+Tab`** で各リソースモードを切り替えられます。ヘッダー右上の **`[ > RUN ]` ボタン**をクリックすると、対象スクリプト（`.spr` / `.map` / `.sfx` を開いている場合は同名の `.rb`）を別ウィンドウ（`uk run`）で即座に起動できます。対象 `.rb` および `.spr` / `.map` / `.sfx` の保存を監視してリアルタイム反映し、編集途中の構文エラーやシンボル欠損時もウィンドウを落とさず直前の正常表示を維持したまま画面上部にエラー／警告バナーを表示します。ウィンドウ内で `F12` または `S` キーを押すと現在のプレビューを自動連番 PNG 保存（`sfx` モードでは `W` キーで選択中サウンドの自動連番 WAV 保存も対応）します。
   * **ファイル名省略時の自動連番出力**: `-s` や `--wav` の直後の出力パスを省略（またはディレクトリを指定）すると、既存ファイルを上書きせず空き連番へ保存します（`-s game.rb` や `--wav :bgm` のように直後にソースファイルやシンボルが続く場合も誤上書き防止ガードによりパス省略と判定されます）。
   * `uk spr [game.rb] [target] [-s [out.png]] [--scale N] [--check-only] [-q|--quiet]`:
     * `-s` 指定時: 全スプライト（または `target` 単体）を市松背景・ラベル付き PNG として出力します（省略時は `screenshots/<stem>_sprites_001.png`、ターゲット指定時は `screenshots/<stem>_<target>_001.png`）。`--check-only` は検証のみ実行（定義 0 件時は SKIP 終了）。
@@ -663,75 +719,52 @@ WWWWWW
 
 ---
 
-## 5. リソース永続化・エディタ支援 API
+## 5. Web エクスポート CLI（`uk export web`）
 
-Usakame では、`game.rb` 等の単一スクリプト内に Ruby コード、スプライト（`@SPRITE`）、タイルマップ（`@MAP` / `@OBJECTS`）を安全に共存・同時編集できるよう、非破壊的なセクション置換 API を提供しています。
+1 本または複数本のゲームスクリプトを、GitHub Pages 等へそのまま配置できる静的 HTML / WASM サイトとして書き出します。複数スクリプト（またはディレクトリ／ワイルドカード）を指定すると、共有 `uk.wasm` を用いたマルチゲームポータル（`index.html` + 個別ゲーム OGP ページ `play/<slug>.html` + 後方互換 `play.html` + `games.json`）が自動生成されます。
 
-### 5.1 スプライト／バンク保存
-* **`save_resource_bank(path, bank_id = 0, format = nil)`**:
-  * 指定ファイル（`game.rb` または `.spr`）へ、指定バンクのデータを非破壊パッチ保存します。
-  * `Ruby` コードやセクション外のコメント、他のディレクティブは完全に保持されます。
-  * `format`:
-    * `"text"` / `:text`: `@SPRITE` 形式のテキストブロック（16進数行）で保存します。
-    * `"b64"` / `:b64` / `true`: `@BANK <id>` (Base64 PNG) 形式で保存します。
-    * `nil` / `false`（デフォルト）:
-      * `bank_id == 0`: 既存ファイルに `@BANK 0` がありかつ `@SPRITE` が無い場合は Base64 を維持し、それ以外（未pack状態や新規）は AIフレンドリーな `@SPRITE` テキスト形式を維持します。
-      * `bank_id > 0`: `@BANK <id>` Base64 形式で保存します。
-* **`export_bank_sprites_text(path_or_bank_id = 0, bank_id = 0)`**:
-  * バンク内の非空スプライトを `@SPRITE` テキスト形式（16進数ブロック）でフォーマットした文字列を返します。
-  * ファイルパスを指定した場合は、既存のインラインコメントや絵文字ラベルを可能な限り引き継ぎます。
-
-### 5.2 タイルマップ／オブジェクト保存・読み込み
-* **`save_resource_map(path, map_text)`**:
-  * 指定ファイル（`game.rb` または `.map`）の `@MAP` および `@OBJECTS` セクションのみを安全に差し替えて保存します。
-  * `Ruby` コードや `@SPRITE` 定義、コメントは一切破壊されません。
-* **`load_resource_map(path, width = nil, height = nil)`**:
-  * 指定スクリプトまたは外部マップファイルからタイルIDの配列（1次元、要素数 `width * height`）を返します。未設定セルは `nil` になります。
-  * `width` および `height` を省略した場合は、`@MAP` に記述されている実サイズ（幅と高さ）を自動検出します。
-* **`load_resource_map_dimensions(path)`**:
-  * 指定ファイルの `@MAP` セクションから実際の幅と高さを `[width, height]` 配列で返します（`@MAP` が無い場合は `nil`）。
-* **`load_resource_objects(path, filter_type = nil)`**:
-  * 指定ファイルの `@OBJECTS` セクションからオブジェクトの配列（各オブジェクトは Hash）を返します。
-
-### 5.3 ファイル監視
-* **`file_mtime(path)`**:
-  * 指定ファイルの最終更新時刻（UNIXミリ秒、整数）を取得します（存在しない場合は `0`）。
-  * 外部（VSCode 等）でのスクリプト編集やスプライト更新を検知してホットリロードする際に利用します。
-
----
-
-## 6. Web エクスポート CLI（`uk export web`）
-
-1 本または複数本のゲームスクリプトを、GitHub Pages 等へそのまま配置できる静的 HTML / WASM サイトとして書き出します。複数スクリプト（またはディレクトリ／ワイルドカード）を指定すると、共有 `uk.wasm` を用いたマルチゲームポータル（`index.html` + `play.html` + `games.json`）が自動生成されます。
-
-### 6.1 基本コマンドとオプション
+### 5.1 基本コマンドとオプション
 
 ```sh
-# 単一ゲームを静的サイトとして出力
-uk export web dist/ game.rb --release
+# 単一ゲームを静的サイトとして出力（OGP 絶対 URL 付き）
+uk export web dist/ game.rb --base-url https://example.com/mygame --release
 
-# 複数ゲームをポータル付き静的サイトとして出力（カスタム JS/CSS 注入付き）
-uk export web dist/ games/ --title "My Arcade" --thumb auto --release \
+# 複数ゲームをポータル付き静的サイトとして出力（OGP・カスタム JS/CSS 注入付き）
+uk export web dist/ games/ --title "My Arcade" --base-url https://example.com/arcade \
+  --description "Retro mini-games built with Usakame" --thumb auto --release \
   --portal-css portal/style.css --portal-script portal/badges.js
 ```
 
 | オプション | 説明 |
 | :--- | :--- |
-| `--thumb <auto\|manual\|none>` | ポータル用サムネイルの生成モード（既定: `auto`。<br>`auto`: 同名画像があれば採用し、無ければ自動撮影 / `manual`: 同名画像または `thumbs/<stem>.*` のみ使用 / `none`: テキストカード表示）。 |
+| `--thumb <auto\|manual\|none>` | サムネイルおよび OGP 画像の生成モード（単一・複数出力共通、既定: `auto`。<br>`auto`: 同名画像があれば採用し、無ければ自動撮影 / `manual`: 同名画像または `thumbs/<stem>.*` のみ使用 / `none`: サムネイル無し）。幅・高さともに `512px` 未満の PNG は SNS カードでのボケ防止のため長辺 `512px` 以上へ整数倍ニアレストネイバー拡大して保存されます。 |
 | `--thumb-frame <N>` | `--thumb auto` 時に撮影するフレーム番号（既定: `60`）。 |
 | `--title <text>` | マルチゲームポータルのページタイトル（既定: `Usakame Games`）。 |
-| `--pad` | 画面上の仮想ゲームパッドを既定で有効化します。 |
-| `--release` | ダウンロードサイズ削減のため release ビルドの `uk.wasm` を優先使用／ビルドします。 |
+| `--base-url <url>` | 公開サイトのベース URL（末尾 `/` は自動正規化、未指定時は環境変数 `UK_EXPORT_BASE_URL` にフォールバック）。指定時は `og:image`, `twitter:image`, `og:url`, `<link rel="canonical">` を完全な絶対 URL で出力します。未指定時は `og:url` / `canonical` を省略し、`og:image` は相対パスで出力します。 |
+| `--description <text>` | サイト／ゲームの説明文（`description` / `og:description` / `twitter:description`）。未指定時はタイトルまたはゲーム数に応じたデフォルト説明文を自動生成します。 |
+| `--pad` | 画面上の仮想ゲームパッドを既定で有効化します（ゲーム側 `config(pad: false)` より優先）。 |
+| `--release` | ダウンロードサイズ削減のため release ビルドの `uk.wasm` を優先使用／ビルドします（公式リリースバイナリには release 版 `uk.wasm` が同梱されているため、Rust 環境なしでも `--release` の有無にかかわらずそのまま動作します）。 |
 | `--portal-script <path>` | 指定した JS ファイルを `output_dir/` へコピーし、マルチゲームポータル `index.html` の `</body>` 直前に `<script src="..."></script>` を挿入します（複数指定可）。同名ファイルが衝突した場合は `name_2.js` のように安全なユニーク名で出力されます。 |
 | `--portal-css <path>` | 指定した CSS ファイルを `output_dir/` へコピーし、マルチゲームポータル `index.html` の `</head>` 直前に `<link rel="stylesheet" href="...">` を挿入します（複数指定可）。同名ファイルが衝突した場合は安全なユニーク名で出力されます。 |
 
-### 6.2 マルチゲームポータルのメタデータ出力（`data-save-key` / `data-slug` / `games.json`）
+### 5.2 `uk.wasm` ランタイムの解決優先順位と環境変数
+
+`uk browser` および `uk export web`（`--release` 指定時を含む）で使用する `uk.wasm` は、以下の優先順位で解決されます。
+
+1. **環境変数 `UK_WASM_PATH`**（最優先オーバーライド。指定したファイルが存在しない場合はフォールバックせずエラーになります）
+2. **実行ファイルと同じディレクトリの `<exe_dir>/uk.wasm`**（サイドバイサイド配置。`--release` の有無にかかわらず優先使用）
+3. **バイナリ内蔵の圧縮 `uk.wasm`**（公式リリースバイナリ、またはビルド時に環境変数 `UK_EMBED_WASM_PATH` を指定して圧縮同梱したバイナリ）
+4. **ローカル開発ツリーのビルドキャッシュおよび自動 `cargo build --target wasm32-unknown-unknown`**（上記 1〜3 が無いソースビルド環境のみ。`src/**/*.rs` と `Cargo.toml` の最新更新時刻より古い場合は自動再ビルド）
+
+### 5.3 マルチゲームポータルのメタデータ出力（`data-save-key` / `data-slug` / `games.json`）
 
 マルチゲームエクスポート時には、ポータル上のカスタム JS/CSS から各ゲームの情報やブラウザの `localStorage` セーブデータへ汎用的にアクセスできるよう、以下の属性とメタデータファイルが出力されます。
 
 * **各ゲームカード（`<a class="card">`）の `data-*` 属性**:
   * `data-slug="<slug>"`: 各ゲームの一意なスラッグ（常に付与）。
   * `data-save-key="usakame_save:<save_id>:<save_salt>"`: スクリプトの `config(...)` に `save_id` と `save_salt` が両方設定されている場合のみ付与されます。キー文字列は WASM ランタイム（`localStorage`）と同一のサニタイズ規則で生成されるため、`localStorage.getItem(card.dataset.saveKey)` でそのままセーブ JSON を参照できます（未設定ゲームでは属性自体が省略されます）。
+* **`output_dir/play/<slug>.html`**:
+  マルチゲーム出力時には、各ゲーム固有の OGP / Twitter Card メタタグ（タイトル・説明・サムネイル画像）を埋め込んだ静的ページ `play/<slug>.html` が生成され、ルートの共有 `../uk.wasm` と `../mq_js_bundle.js` を参照して動作します（ポータル `index.html` のカードリンク先も `play/<slug>.html` になります）。既存リンク互換のためルートの `play.html`（`?game=games/<slug>.bin...` 形式）も引き続き出力されます。
 * **`output_dir/games.json`**:
   各ゲームのメタデータをまとめた JSON 配列が出力されます。
 
@@ -741,6 +774,7 @@ uk export web dist/ games/ --title "My Arcade" --thumb auto --release \
     "slug": "alpha",
     "title": "Alpha Quest",
     "filename": "alpha.rb",
+    "url": "play/alpha.html",
     "thumb": "thumbs/alpha.png",
     "width": 480,
     "height": 270,
@@ -750,16 +784,4 @@ uk export web dist/ games/ --title "My Arcade" --thumb auto --release \
 ```
 
 > `thumb` および `save_key` は該当情報が存在しない場合 `null` になります。エンジン側はセーブ JSON 内部のゲーム固有キー規約を持たないため、進捗バッジやハイスコア集計などのポータル表現は `--portal-script` / `--portal-css` で自由に実装できます。
-
----
-
-## 7. 今後追加が検討される主なAPI候補
-
-2Dゲームエンジンの仕様に基づき、今後以下のAPI群の実装が候補となります。
-
-* **図形・スプライト描画拡張**:
-  * `pget(x, y)`: 指定座標のパレット色取得
-  * `spr` の複数タイル連結対応（`w`, `h` 引数追加）または `sspr`（テクスチャ領域指定描画）
-* **サウンド**:
-  * `sfx`, `music`, `tone`
 

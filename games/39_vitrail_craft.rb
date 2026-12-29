@@ -14,7 +14,8 @@ config(
   width: 256,
   height: 256,
   scale: 2,
-  title: "39. VITRAIL CRAFT"
+  title: "39. VITRAIL CRAFT",
+  pad: false
 )
 
 SW = 256

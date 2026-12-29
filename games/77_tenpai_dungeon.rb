@@ -19,7 +19,8 @@ config(
   scale: 2.0,
   title: "77. TENPAI DUNGEON",
   save_id: "tenpai_dungeon",
-  save_salt: "p7g77tpd"
+  save_salt: "p7g77tpd",
+  pad: false
 )
 
 # --- Shallow Config & Balance Table ---

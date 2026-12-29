@@ -14,7 +14,8 @@ config(
   width: 256,
   height: 256,
   scale: 2.0,
-  title: "22. FALLING SAND LAB"
+  title: "22. FALLING SAND LAB",
+  pad: false
 )
 
 GW = 64

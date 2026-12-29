@@ -13,7 +13,8 @@ config(
   width: 256,
   height: 256,
   scale: 2.0,
-  title: "15. DICE DUNGEON"
+  title: "15. DICE DUNGEON",
+  pad: false
 )
 
 ENEMY_LIST = [

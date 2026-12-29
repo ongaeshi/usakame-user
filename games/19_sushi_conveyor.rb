@@ -13,7 +13,8 @@ config(
   width: 256,
   height: 256,
   scale: 2.0,
-  title: "19. SUSHI CONVEYOR"
+  title: "19. SUSHI CONVEYOR",
+  pad: false
 )
 
 SUSHI_TYPES = [

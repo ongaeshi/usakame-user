@@ -13,7 +13,8 @@ config(
   width: 256,
   height: 256,
   scale: 2.0,
-  title: "13. SLIDING KNIGHT"
+  title: "13. SLIDING KNIGHT",
+  pad: false
 )
 
 GRID_W = 8

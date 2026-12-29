@@ -12,7 +12,8 @@ config(
   scale: 2.0,
   title: "FIND THE USAKAME!",
   save_id: "find_the_usakame",
-  save_salt: "v1_0"
+  save_salt: "v1_0",
+  pad: false
 )
 
 # =============================================================================

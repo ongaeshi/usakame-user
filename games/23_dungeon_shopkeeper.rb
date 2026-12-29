@@ -14,7 +14,8 @@ config(
   scale: 2,
   sprite_scale: 2.0,
   text_size: 16,
-  title: "23. DUNGEON SHOPKEEPER"
+  title: "23. DUNGEON SHOPKEEPER",
+  pad: false
 )
 
 ITEMS = [

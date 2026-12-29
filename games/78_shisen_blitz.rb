@@ -17,7 +17,8 @@ config(
   scale: 2.0,
   title: "78. SHISEN BLITZ",
   save_id: "shisen_blitz",
-  save_salt: "p7g78shb"
+  save_salt: "p7g78shb",
+  pad: false
 )
 
 # --- Shallow Config & Balance Table ---

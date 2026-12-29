@@ -14,7 +14,8 @@ config(
   width: 256,
   height: 256,
   scale: 2.0,
-  title: "17. GOLF GALAXY"
+  title: "17. GOLF GALAXY",
+  pad: false
 )
 
 HOLES = [

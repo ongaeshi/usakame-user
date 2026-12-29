@@ -16,7 +16,8 @@ config(
   scale: 2,
   sprite_scale: 2.0,
   text_size: 16,
-  title: "38. ARCANA DECK"
+  title: "38. ARCANA DECK",
+  pad: false
 )
 
 SW = 640

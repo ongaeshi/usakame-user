@@ -17,7 +17,8 @@ config(
   scale: 2.0,
   title: "81. TINSEL GLIDE",
   save_id: "tinsel_glide_81",
-  save_salt: "p8g81tng"
+  save_salt: "p8g81tng",
+  pad: false
 )
 
 # --- Shallow Config & Balance Table (Hot-Reload Friendly) ---

@@ -3,7 +3,8 @@ config(
   width: 480,
   height: 270,
   save_id: "pocket_tactics_crown",
-  save_salt: "p5g66pt6"
+  save_salt: "p5g66pt6",
+  pad: false
 )
 
 $cfg = {

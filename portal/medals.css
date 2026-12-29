@@ -184,3 +184,37 @@
     color: #c2c3c7;
     font-size: 13px;
 }
+
+@media (max-width: 520px) {
+    .uk-portal-bar {
+        margin: -4px auto 12px;
+        padding: 7px 9px;
+        gap: 6px 8px;
+    }
+    .uk-medal-summary {
+        gap: 5px;
+        font-size: 12px;
+    }
+    .uk-sum-pill {
+        padding: 2px 6px;
+    }
+    .uk-filter-group {
+        gap: 4px;
+    }
+    .uk-filter-btn {
+        padding: 3px 7px;
+        font-size: 10px;
+    }
+    .uk-medal-badge {
+        top: 6px;
+        right: 6px;
+        min-width: 28px;
+        height: 28px;
+        font-size: 16px;
+        border-radius: 6px;
+    }
+    .uk-medal-played {
+        padding: 2px 5px;
+        font-size: 9px;
+    }
+}

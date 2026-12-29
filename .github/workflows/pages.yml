@@ -72,8 +72,11 @@ jobs:
           xvfb-run -a ./_usakame/target/release/uk export web ./dist "${games[@]}" \
             --release \
             --title "Usakame Games" \
+            --description "Play 80+ single-file Ruby retro games in your browser — powered by Usakame Game Engine." \
+            --base-url "https://usakame-games.ongaeshi.me" \
             --portal-script ./portal/medals.js \
             --portal-css ./portal/medals.css
+          echo "usakame-games.ongaeshi.me" > ./dist/CNAME
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

@@ -3,7 +3,8 @@ config(
   width: 480,
   height: 270,
   save_id: "cyber_pinball_dx",
-  save_salt: "p4g59cp9"
+  save_salt: "p4g59cp9",
+  pad: false
 )
 
 $cfg = {

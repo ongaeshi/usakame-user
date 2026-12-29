@@ -12,7 +12,8 @@ config(
   width: 256,
   height: 256,
   scale: 2.0,
-  title: "20. RHYTHM SMITH"
+  title: "20. RHYTHM SMITH",
+  pad: false
 )
 
 BLADES = [

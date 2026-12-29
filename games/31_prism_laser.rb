@@ -14,7 +14,8 @@ config(
   width: 256,
   height: 256,
   scale: 2,
-  title: "31. PRISM LASER"
+  title: "31. PRISM LASER",
+  pad: false
 )
 
 # 8x8 グリッド (盤面は 16, 32 から 224x192 => 8列 x 7行、1セル 28x28px? いや 8x7 = 28px だと 224x196)

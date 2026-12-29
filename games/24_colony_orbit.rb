@@ -13,7 +13,8 @@ config(
   width: 256,
   height: 256,
   scale: 2.0,
-  title: "24. COLONY ORBIT"
+  title: "24. COLONY ORBIT",
+  pad: false
 )
 
 CX = 128.0

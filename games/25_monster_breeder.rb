@@ -12,7 +12,8 @@ config(
   width: 256,
   height: 256,
   scale: 2.0,
-  title: "25. MONSTER BREEDER"
+  title: "25. MONSTER BREEDER",
+  pad: false
 )
 
 MON_FORMS = {

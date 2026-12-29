@@ -14,7 +14,8 @@ config(
   width: 480,
   height: 270,
   scale: 2,
-  title: "40. FIREWORKS SYMPHONY DX"
+  title: "40. FIREWORKS SYMPHONY DX",
+  pad: false
 )
 
 SW = 480

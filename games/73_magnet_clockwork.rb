@@ -3,7 +3,8 @@ config(
   width: 320,
   height: 240,
   save_id: "magnet_clockwork",
-  save_salt: "p6g73mcw"
+  save_salt: "p6g73mcw",
+  pad: false
 )
 
 # --- CLI Test & Debug Hooks ---

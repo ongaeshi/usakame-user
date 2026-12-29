@@ -3,7 +3,8 @@ config(
   width: 480,
   height: 270,
   save_id: "picross_atelier",
-  save_salt: "p3g47g9a"
+  save_salt: "p3g47g9a",
+  pad: false
 )
 
 $cfg = {

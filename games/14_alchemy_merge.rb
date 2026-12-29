@@ -13,7 +13,8 @@ config(
   width: 256,
   height: 256,
   scale: 2.0,
-  title: "14. ALCHEMY MERGE"
+  title: "14. ALCHEMY MERGE",
+  pad: false
 )
 
 FLASK_L = 56.0

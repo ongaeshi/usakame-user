@@ -13,7 +13,8 @@ config(
   width: 256,
   height: 256,
   scale: 2.0,
-  title: "21. PIXEL AQUARIUM"
+  title: "21. PIXEL AQUARIUM",
+  pad: false
 )
 
 def clamp_v(v, lo, hi)

@@ -14,7 +14,8 @@ config(
   width: 480,
   height: 270,
   scale: 2,
-  title: "37. SLINGSHOT FORTRESS"
+  title: "37. SLINGSHOT FORTRESS",
+  pad: false
 )
 
 SW = 480

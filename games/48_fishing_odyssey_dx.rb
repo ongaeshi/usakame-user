@@ -3,7 +3,8 @@ config(
   width: 480,
   height: 270,
   save_id: "fishing_odyssey_dx",
-  save_salt: "p3g48h5c"
+  save_salt: "p3g48h5c",
+  pad: false
 )
 
 $cfg = {

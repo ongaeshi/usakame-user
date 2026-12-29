@@ -14,7 +14,8 @@ config(
   width: 256,
   height: 256,
   scale: 2.0,
-  title: "26. FIREWORKS DIRECTOR"
+  title: "26. FIREWORKS DIRECTOR",
+  pad: false
 )
 
 WATER_Y = 196

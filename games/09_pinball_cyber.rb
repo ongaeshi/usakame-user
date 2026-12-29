@@ -15,7 +15,8 @@ config(
   width: 256,
   height: 256,
   scale: 2.0,
-  title: "09. PINBALL CYBER"
+  title: "09. PINBALL CYBER",
+  pad: false
 )
 
 TBL_L = 24.0

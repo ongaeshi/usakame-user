@@ -13,7 +13,8 @@ config(
   width: 256,
   height: 256,
   scale: 2.0,
-  title: "16. NEON AIR HOCKEY"
+  title: "16. NEON AIR HOCKEY",
+  pad: false
 )
 
 RINK_L = 20.0

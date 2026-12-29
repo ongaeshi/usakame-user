@@ -1,5 +1,7 @@
 # Usakame Games Collection
 
+🌐 **公開ゲームポータル（ブラウザですぐ遊べます）**: **[https://usakame-games.ongaeshi.me/](https://usakame-games.ongaeshi.me/)**
+
 ゲームエンジン **[Usakame](https://github.com/ongaeshi/usakame) (`uk`)** で構築された、1ファイル完結のゲーム＆ビジュアルトイコレクションです（Phase 1〜8 の全82タイトル＋Ver.2 リメイク2本、計84本）。
 
 ## ドキュメント・ショーケース
